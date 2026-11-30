@@ -99,3 +99,29 @@ export const MEMORY_LABELS: Record<MemoryCategory, string> = {
   research_interests: "리서치 관심사",
   past_decisions: "과거 결정",
 };
+
+/** 주간 성과 면담 — 직원 표정 */
+export const REVIEW_EMOTION_META: Record<string, { emoji: string; label: string }> = {
+  neutral: { emoji: "🙂", label: "담담" },
+  happy: { emoji: "😄", label: "기쁨" },
+  proud: { emoji: "😊", label: "뿌듯" },
+  nervous: { emoji: "😅", label: "긴장" },
+  thoughtful: { emoji: "🤔", label: "고민" },
+  determined: { emoji: "💪", label: "다짐" },
+  apologetic: { emoji: "🙇", label: "반성" },
+};
+
+/** 주간 성과 면담 — 진행 상태 (applied = 면담 완료 + 성장 계획까지 반영) */
+export type ReviewProgress = "not_started" | "in_progress" | "completed" | "applied";
+export const REVIEW_PROGRESS_META: Record<ReviewProgress, { label: string; variant: "outline" | "warning" | "secondary" | "success" }> = {
+  not_started: { label: "면담 전", variant: "outline" },
+  in_progress: { label: "면담 중", variant: "warning" },
+  completed: { label: "반영 대기", variant: "secondary" },
+  applied: { label: "성장 계획 반영", variant: "success" },
+};
+
+export function reviewProgress(review: { status: string; applied_at: string | null } | null | undefined): ReviewProgress {
+  if (!review) return "not_started";
+  if (review.status === "in_progress") return "in_progress";
+  return review.applied_at ? "applied" : "completed";
+}

@@ -12,6 +12,7 @@ import {
   LayoutDashboardIcon,
   LightbulbIcon,
   ListTodoIcon,
+  MessageCircleHeartIcon,
   MessagesSquareIcon,
   PenLineIcon,
   RadarIcon,
@@ -27,6 +28,7 @@ const NAV = [
   { href: "/report", label: "일일 보고서", icon: FileTextIcon },
   { href: "/approvals", label: "CEO 결재", icon: CheckSquareIcon, badgeKey: "approvals" as const },
   { href: "/employees", label: "직원", icon: UsersIcon },
+  { href: "/reviews", label: "성과 면담", icon: MessageCircleHeartIcon, badgeKey: "reviews" as const },
   { href: "/tasks", label: "업무", icon: ListTodoIcon },
   { href: "/research", label: "리서치", icon: FileSearchIcon },
   { href: "/trends", label: "트렌드 레이더", icon: RadarIcon },
@@ -39,7 +41,15 @@ const NAV = [
   { href: "/settings", label: "설정", icon: SettingsIcon },
 ];
 
-export function SidebarNav({ pendingApprovals }: { pendingApprovals: number }) {
+export function SidebarNav({
+  pendingApprovals,
+  pendingReviews = 0,
+  reviewsOverdue = false,
+}: {
+  pendingApprovals: number;
+  pendingReviews?: number;
+  reviewsOverdue?: boolean;
+}) {
   const pathname = usePathname();
   const activeHref = NAV.map((n) => n.href)
     .filter((h) => pathname === h || pathname.startsWith(`${h}/`))
@@ -65,6 +75,14 @@ export function SidebarNav({ pendingApprovals }: { pendingApprovals: number }) {
             <span className="flex-1">{item.label}</span>
             {item.badgeKey === "approvals" && pendingApprovals > 0 ? (
               <span className="rounded-full bg-rose-500 px-1.5 text-[10px] font-semibold text-white">{pendingApprovals}</span>
+            ) : null}
+            {item.badgeKey === "reviews" && pendingReviews > 0 ? (
+              <span
+                className={cn("rounded-full px-1.5 text-[10px] font-semibold text-white", reviewsOverdue ? "bg-rose-500" : "bg-amber-500")}
+                title={reviewsOverdue ? `월요일에 못 한 면담 ${pendingReviews}명 — 오늘 진행할 수 있어요` : `이번 주 면담 ${pendingReviews}명 남음`}
+              >
+                {pendingReviews}
+              </span>
             ) : null}
           </Link>
         );

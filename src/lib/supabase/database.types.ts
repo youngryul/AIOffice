@@ -268,13 +268,13 @@ isOneToOne: false
                   ]
                 },"aio_employees": {
                   Row: {
-                    "accuracy_score": number,"approval_rate": number,"avatar": string,"company_id": string,"created_at": string,"current_task_id": string | null,"daily_budget": number,"department": string,"fired_at": string | null,"hired_at": string,"id": string,"interests": (string)[],"is_active": boolean,"level": number,"model": string | null,"name": string,"performance_score": number,"personality": string | null,"position": string,"promotion_candidate": boolean,"role": string,"specialty": (string)[],"status": string,"system_prompt": string | null,"token_budget": number,"user_id": string
+                    "accuracy_score": number,"approval_rate": number,"avatar": string,"company_id": string,"created_at": string,"current_task_id": string | null,"daily_budget": number,"department": string,"fired_at": string | null,"growth_focus": string | null,"hired_at": string,"id": string,"interests": (string)[],"is_active": boolean,"level": number,"model": string | null,"name": string,"performance_score": number,"personality": string | null,"position": string,"promotion_candidate": boolean,"role": string,"specialty": (string)[],"status": string,"system_prompt": string | null,"token_budget": number,"user_id": string
                   }
                   Insert: {
-                    "accuracy_score"?: number,"approval_rate"?: number,"avatar"?: string,"company_id": string,"created_at"?: string,"current_task_id"?: string | null,"daily_budget"?: number,"department": string,"fired_at"?: string | null,"hired_at"?: string,"id"?: string,"interests"?: (string)[],"is_active"?: boolean,"level": number,"model"?: string | null,"name": string,"performance_score"?: number,"personality"?: string | null,"position": string,"promotion_candidate"?: boolean,"role": string,"specialty"?: (string)[],"status"?: string,"system_prompt"?: string | null,"token_budget"?: number,"user_id": string
+                    "accuracy_score"?: number,"approval_rate"?: number,"avatar"?: string,"company_id": string,"created_at"?: string,"current_task_id"?: string | null,"daily_budget"?: number,"department": string,"fired_at"?: string | null,"growth_focus"?: string | null,"hired_at"?: string,"id"?: string,"interests"?: (string)[],"is_active"?: boolean,"level": number,"model"?: string | null,"name": string,"performance_score"?: number,"personality"?: string | null,"position": string,"promotion_candidate"?: boolean,"role": string,"specialty"?: (string)[],"status"?: string,"system_prompt"?: string | null,"token_budget"?: number,"user_id": string
                   }
                   Update: {
-                    "accuracy_score"?: number,"approval_rate"?: number,"avatar"?: string,"company_id"?: string,"created_at"?: string,"current_task_id"?: string | null,"daily_budget"?: number,"department"?: string,"fired_at"?: string | null,"hired_at"?: string,"id"?: string,"interests"?: (string)[],"is_active"?: boolean,"level"?: number,"model"?: string | null,"name"?: string,"performance_score"?: number,"personality"?: string | null,"position"?: string,"promotion_candidate"?: boolean,"role"?: string,"specialty"?: (string)[],"status"?: string,"system_prompt"?: string | null,"token_budget"?: number,"user_id"?: string
+                    "accuracy_score"?: number,"approval_rate"?: number,"avatar"?: string,"company_id"?: string,"created_at"?: string,"current_task_id"?: string | null,"daily_budget"?: number,"department"?: string,"fired_at"?: string | null,"growth_focus"?: string | null,"hired_at"?: string,"id"?: string,"interests"?: (string)[],"is_active"?: boolean,"level"?: number,"model"?: string | null,"name"?: string,"performance_score"?: number,"personality"?: string | null,"position"?: string,"promotion_candidate"?: boolean,"role"?: string,"specialty"?: (string)[],"status"?: string,"system_prompt"?: string | null,"token_budget"?: number,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -540,6 +540,31 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"aio_performance_reviews": {
+                  Row: {
+                    "action_items": Json,"applied_at": string | null,"ceo_rating": number | null,"coaching_note": string | null,"company_id": string,"completed_at": string | null,"created_at": string,"employee_commitment": string | null,"employee_id": string,"growth_goal": string | null,"id": string,"improvements": Json,"snapshot": Json,"status": string,"strengths": Json,"suggested_rating": number | null,"summary": string | null,"updated_at": string,"week_start": string
+                  }
+                  Insert: {
+                    "action_items"?: Json,"applied_at"?: string | null,"ceo_rating"?: number | null,"coaching_note"?: string | null,"company_id": string,"completed_at"?: string | null,"created_at"?: string,"employee_commitment"?: string | null,"employee_id": string,"growth_goal"?: string | null,"id"?: string,"improvements"?: Json,"snapshot"?: Json,"status"?: string,"strengths"?: Json,"suggested_rating"?: number | null,"summary"?: string | null,"updated_at"?: string,"week_start": string
+                  }
+                  Update: {
+                    "action_items"?: Json,"applied_at"?: string | null,"ceo_rating"?: number | null,"coaching_note"?: string | null,"company_id"?: string,"completed_at"?: string | null,"created_at"?: string,"employee_commitment"?: string | null,"employee_id"?: string,"growth_goal"?: string | null,"id"?: string,"improvements"?: Json,"snapshot"?: Json,"status"?: string,"strengths"?: Json,"suggested_rating"?: number | null,"summary"?: string | null,"updated_at"?: string,"week_start"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_performance_reviews_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_performance_reviews_employee_id_fkey"
+      columns: ["employee_id"]
+isOneToOne: false
+      referencedRelation: "aio_employees"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"aio_profiles": {
                   Row: {
                     "company_id": string | null,"created_at": string,"display_name": string | null,"email": string | null,"id": string,"role": string
@@ -606,6 +631,31 @@ isOneToOne: false
       columns: ["company_id"]
 isOneToOne: false
       referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"aio_review_messages": {
+                  Row: {
+                    "company_id": string,"content": string,"created_at": string,"emotion": string | null,"id": string,"review_id": string,"sender": string
+                  }
+                  Insert: {
+                    "company_id": string,"content": string,"created_at"?: string,"emotion"?: string | null,"id"?: string,"review_id": string,"sender": string
+                  }
+                  Update: {
+                    "company_id"?: string,"content"?: string,"created_at"?: string,"emotion"?: string | null,"id"?: string,"review_id"?: string,"sender"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_review_messages_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_review_messages_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "aio_performance_reviews"
       referencedColumns: ["id"]
     }
                   ]

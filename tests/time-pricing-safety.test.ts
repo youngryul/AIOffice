@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dateInTz, minutesOf, startOfDayInTz, timeInTz, zonedTimeToUtc } from "@/lib/time";
+import { addDays, dateInTz, isMondayInTz, minutesOf, startOfDayInTz, timeInTz, weekStartInTz, zonedTimeToUtc } from "@/lib/time";
 import { estimateCost, resolvePrice, FALLBACK_PRICE } from "@/lib/ai/pricing";
 import { neutralizeTags, wrapUntrusted } from "@/lib/agents/prompts/safety";
 import { isStageDue } from "@/lib/agents/workflow/scheduler";
@@ -15,6 +15,16 @@ describe("time", () => {
     expect(zonedTimeToUtc(2026, 10, 7, 9, 0, "Asia/Seoul").toISOString()).toBe("2026-10-07T00:00:00.000Z");
     expect(minutesOf("09:30")).toBe(570);
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+  });
+
+  it("anchors weekly reviews to Monday in company timezone", () => {
+    // 2026-11-30 은 월요일
+    expect(weekStartInTz(new Date("2026-11-30T03:00:00Z"), "Asia/Seoul")).toBe("2026-11-30");
+    expect(weekStartInTz(new Date("2026-12-06T14:00:00Z"), "Asia/Seoul")).toBe("2026-11-30"); // 일요일 23시 (KST)
+    expect(weekStartInTz(new Date("2026-12-06T15:00:00Z"), "Asia/Seoul")).toBe("2026-12-07"); // 다음 주 월요일 0시 (KST)
+    expect(weekStartInTz(new Date("2026-11-29T20:00:00Z"), "America/New_York")).toBe("2026-11-23"); // 뉴욕은 아직 일요일
+    expect(isMondayInTz(new Date("2026-11-30T03:00:00Z"), "Asia/Seoul")).toBe(true);
+    expect(isMondayInTz(new Date("2026-11-30T16:00:00Z"), "Asia/Seoul")).toBe(false);
   });
 });
 

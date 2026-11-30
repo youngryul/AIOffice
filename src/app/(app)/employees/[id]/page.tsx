@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CritterAvatar } from "@/components/app/critter";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCompany } from "@/lib/services/session";
 import { ROLE_CATALOG, DEPARTMENT_LABELS } from "@/lib/agents/roles";
@@ -182,6 +183,23 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
           )}
         </section>
       </div>
+
+      <section className="grid gap-2 rounded-xl border bg-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">🌱 성장 지침 (주간 성과 면담)</h2>
+          <Link href="/reviews" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
+            면담하러 가기 →
+          </Link>
+        </div>
+        {e.growth_focus ? (
+          <>
+            <p className="rounded-lg bg-muted/60 p-3 text-sm whitespace-pre-line">{e.growth_focus}</p>
+            <p className="text-xs text-muted-foreground">이 지침은 {e.name} 님의 모든 AI 업무 지시에 함께 들어갑니다.</p>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">아직 면담에서 합의한 성장 지침이 없습니다.</p>
+        )}
+      </section>
 
       <section className="rounded-xl border bg-card p-5">
         <h2 className="mb-4 text-sm font-semibold">직원 설정</h2>

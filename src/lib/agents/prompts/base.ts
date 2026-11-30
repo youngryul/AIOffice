@@ -12,6 +12,8 @@ export interface PromptEmployee {
   specialty: string[];
   interests: string[];
   system_prompt: string | null;
+  /** 주간 성과 면담에서 CEO 와 합의한 개선 지침 */
+  growth_focus?: string | null;
 }
 
 /**
@@ -30,6 +32,7 @@ export function buildInstructions(employee: PromptEmployee, today: string): stri
     employee.specialty.length ? `[전문 분야] ${employee.specialty.join(", ")}` : null,
     employee.interests.length ? `[CEO 가 지정한 관심 분야] ${employee.interests.join(", ")}` : null,
     employee.personality ? `[업무 성향] ${employee.personality} (단, 캐릭터성보다 업무 정확성이 우선이다)` : null,
+    employee.growth_focus ? `[주간 성과 면담에서 CEO 와 합의한 개선 지침 — 이번 주 모든 업무에 반영한다]\n${employee.growth_focus}` : null,
     employee.system_prompt ? `[CEO 추가 지시]\n${employee.system_prompt}` : null,
   ]
     .filter(Boolean)

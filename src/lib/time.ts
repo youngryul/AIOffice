@@ -97,6 +97,17 @@ export function addDays(isoDate: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** 그 날짜가 속한 주의 월요일 (YYYY-MM-DD, 회사 타임존 기준). 주간 성과 면담의 "주" 단위 키 */
+export function weekStartInTz(date: Date, timeZone: string): string {
+  const daysSinceMonday = (zonedParts(date, timeZone).weekday + 6) % 7;
+  return addDays(dateInTz(date, timeZone), -daysSinceMonday);
+}
+
+/** 회사 타임존 기준 오늘이 월요일인가 */
+export function isMondayInTz(date: Date, timeZone: string): boolean {
+  return zonedParts(date, timeZone).weekday === 1;
+}
+
 /** n일 전 시각 (ISO). 렌더 함수 안에서 Date.now() 를 직접 부르지 않기 위한 헬퍼 */
 export function daysAgoIso(days: number): string {
   return new Date(Date.now() - days * 86_400_000).toISOString();

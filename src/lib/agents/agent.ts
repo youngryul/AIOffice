@@ -39,6 +39,8 @@ export interface AgentRunOptions<S extends z.ZodType> {
   trendCategory?: TrendCategory;
   /** 넣을 컨텍스트 섹션을 제한 (토큰 절약) */
   include?: (keyof ContextSections)[];
+  /** 대화(성과 면담 등) 처럼 응답 속도가 중요할 때 추론 강도를 낮춘다 */
+  reasoningEffort?: "low" | "medium" | "high";
 }
 
 /**
@@ -171,11 +173,13 @@ export class AgentEmployee {
           specialty: this.row.specialty,
           interests: this.row.interests,
           system_prompt: this.row.system_prompt,
+          growth_focus: this.row.growth_focus,
         },
         this.today,
       ),
       input: buildInput(context, taskPrompt),
       tools: tools.length ? tools : undefined,
+      reasoningEffort: opts.reasoningEffort,
     });
     return { ...result, retrievedUrls: [...new Set([...preRetrieved, ...result.retrievedUrls])] };
   }

@@ -6,14 +6,20 @@ import { MobileNav, SidebarNav } from "@/components/app/sidebar-nav";
 import { Badge } from "@/components/ui/badge";
 import { signOut } from "@/app/(auth)/actions";
 import { Critter } from "@/components/app/critter";
+import { isMondayInTz, weekStartInTz } from "@/lib/time";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { supabase, company, settings, companyId, email } = await requireCompany();
-  const { count: pendingApprovals } = await supabase
-    .from("aio_approvals")
-    .select("id", { count: "exact", head: true })
-    .eq("company_id", companyId)
-    .eq("status", "PENDING");
+  const weekStart = weekStartInTz(new Date(), settings.timezone);
+  const [{ count: pendingApprovals }, { count: activeEmployees }, { count: reviewedThisWeek, error: reviewsError }] = await Promise.all([
+    supabase.from("aio_approvals").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "PENDING"),
+    supabase.from("aio_employees").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("is_active", true),
+    supabase.from("aio_performance_reviews").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("week_start", weekStart).eq("status", "completed"),
+  ]);
+  // 이번 주(월요일 기준) 아직 면담을 마치지 않은 직원 수 — 테이블이 없으면(마이그레이션 전) 표시하지 않는다
+  const pendingReviews = reviewsError ? 0 : Math.max(0, (activeEmployees ?? 0) - (reviewedThisWeek ?? 0));
+  // 월요일이 지났는데 남아 있으면 "밀린 면담" — 그 주 안에는 다음 날에도 이어서 할 수 있다
+  const reviewsOverdue = pendingReviews > 0 && !isMondayInTz(new Date(), settings.timezone);
   const flags = featureFlags();
 
   return (
@@ -28,7 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span className="text-xs text-muted-foreground">AI Office</span>
           </span>
         </Link>
-        <SidebarNav pendingApprovals={pendingApprovals ?? 0} />
+        <SidebarNav pendingApprovals={pendingApprovals ?? 0} pendingReviews={pendingReviews} reviewsOverdue={reviewsOverdue} />
         <div className="mt-auto grid gap-2 border-t pt-4">
           <div className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
             <Badge variant={settings.work_mode === "FAST" ? "warning" : "success"}>{settings.work_mode} MODE</Badge>

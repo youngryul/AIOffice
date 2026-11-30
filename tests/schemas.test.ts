@@ -8,6 +8,8 @@ import {
   MeetingTurnSchema,
   MemorySummarySchema,
   MorningPlanSchema,
+  PerformanceReviewReplySchema,
+  PerformanceReviewSummarySchema,
   ReviewOutputSchema,
   WorkOutputSchema,
 } from "@/lib/agents/schemas";
@@ -45,6 +47,8 @@ const SCHEMAS = {
   meeting_minutes: MeetingMinutesSchema,
   executive_summary: ExecutiveSummarySchema,
   feedback_lesson: MemorySummarySchema,
+  performance_review_reply: PerformanceReviewReplySchema,
+  performance_review_summary: PerformanceReviewSummarySchema,
 };
 
 describe("Structured Output schemas", () => {

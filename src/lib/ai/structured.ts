@@ -48,6 +48,13 @@ interface CallParams<S extends z.ZodType> {
   instructions: string;
   input: string;
   tools?: Tool[];
+  /** 대화처럼 빠른 응답이 중요한 호출에서 추론 강도를 낮춘다 (추론 모델에만 적용) */
+  reasoningEffort?: "low" | "medium" | "high";
+}
+
+/** reasoning 파라미터를 받는 모델 계열 (gpt-5*, o-series). 그 외 모델에 보내면 400 이 나므로 붙이지 않는다 */
+export function supportsReasoningEffort(model: string): boolean {
+  return /^(gpt-5|o\d)/i.test(model);
 }
 
 function collectRetrievedUrls(response: OpenAI.Responses.Response): string[] {
@@ -104,6 +111,7 @@ export async function callStructured<S extends z.ZodType>(params: CallParams<S>)
         tools: params.tools,
         include: params.tools?.some((t) => t.type === "web_search") ? ["web_search_call.action.sources"] : undefined,
         max_output_tokens: caller.maxOutputTokens,
+        reasoning: params.reasoningEffort && supportsReasoningEffort(caller.model) ? { effort: params.reasoningEffort } : undefined,
         text: { format: zodTextFormat(params.schema, params.schemaName) },
       });
 
