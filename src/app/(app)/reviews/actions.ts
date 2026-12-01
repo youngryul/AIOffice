@@ -7,6 +7,7 @@ import { requireCompany } from "@/lib/services/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildReviewSnapshot, generateEmployeeTurn, parseStringList, summarizeReview, type ReviewMessageRow } from "@/lib/services/reviews";
 import { recomputeEmployeePerformance } from "@/lib/services/performance";
+import { generateReviewReport } from "@/lib/services/review-report";
 import { loadOpenCeoTodos, recordReviewCeoRequests } from "@/lib/services/ceo-todos";
 import { composeGrowthFocus } from "@/lib/agents/prompts/review";
 import { errorMessage } from "@/lib/ai/errors";
@@ -59,12 +60,14 @@ export async function startReview(employeeId: string) {
     redirect(again ? `/reviews/${again.id}` : "/reviews");
   }
 
-  try {
-    await generateEmployeeTurn(db, { companyId, review, messages: [], mode: "opening" });
-  } catch (err) {
-    // 첫 인사 생성에 실패해도 면담방은 연다 — CEO 가 먼저 말을 걸면 된다
-    console.error("[review] opening failed", errorMessage(err));
-  }
+  // 첫 인사와 주간 성과 보고서를 동시에 만든다. 어느 쪽이 실패해도 면담방은 연다
+  // (첫 인사 실패 → CEO 가 먼저 말을 걸면 되고, 보고서 실패 → 면담방의 "보고서 만들기" 버튼으로 다시 만든다)
+  const [opening, report] = await Promise.allSettled([
+    generateEmployeeTurn(db, { companyId, review, messages: [], mode: "opening" }),
+    generateReviewReport(db, { companyId, review }),
+  ]);
+  if (opening.status === "rejected") console.error("[review] opening failed", errorMessage(opening.reason));
+  if (report.status === "rejected") console.error("[review] report failed", errorMessage(report.reason));
   revalidatePath("/reviews");
   revalidatePath("/", "layout");
   redirect(`/reviews/${review.id}`);
@@ -222,5 +225,25 @@ export async function applyReviewOutcome(reviewId: string, _prev: ReviewActionSt
   revalidatePath(`/reviews/${review.id}`);
   revalidatePath("/reviews");
   revalidatePath(`/employees/${review.employee_id}`);
+  return { ok: true };
+}
+
+/** 주간 성과 보고서(슬라이드) 만들기 · 다시 만들기 — 면담 스냅샷 기간의 데이터로 직원이 작성 */
+export async function makeReviewReport(reviewId: string): Promise<ReviewActionState> {
+  if (!Id.safeParse(reviewId).success) return { error: "면담을 찾을 수 없습니다." };
+  const { companyId } = await requireCompany();
+  const db = createAdminClient();
+  const { data: review } = await db.from("aio_performance_reviews").select("id, employee_id, snapshot").eq("id", reviewId).eq("company_id", companyId).maybeSingle();
+  if (!review) return { error: "면담을 찾을 수 없습니다." };
+  try {
+    await generateReviewReport(db, { companyId, review });
+  } catch (err) {
+    const code = (err as { code?: string }).code;
+    if (code === "PGRST204" || code === "42703") {
+      return { error: "보고서 기능은 DB 업데이트가 필요해요. supabase/migrations/20261201000040_review_reports.sql 을 적용한 뒤 다시 시도하세요." };
+    }
+    return { error: `보고서를 만들지 못했습니다: ${errorMessage(err)}` };
+  }
+  revalidatePath(`/reviews/${review.id}`);
   return { ok: true };
 }

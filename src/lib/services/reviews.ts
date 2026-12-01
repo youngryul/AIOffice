@@ -13,6 +13,8 @@ import { reviewSummaryPrompt, reviewTurnPrompt, type ReviewMetrics, type ReviewS
 import { clamp } from "@/lib/agents/scoring";
 import { ceoRequestsForSnapshot, type OpenCeoTodo } from "@/lib/services/ceo-todos";
 import { getCompanyContext } from "@/lib/tools/companyContext";
+import { resolveEmployeeTools } from "@/lib/tools";
+import { TOOL_LABELS } from "@/lib/tools/types";
 import { dateInTz } from "@/lib/time";
 import type { Position } from "@/lib/types/domain";
 
@@ -166,7 +168,13 @@ export async function generateEmployeeTurn(
     purpose: params.mode === "opening" ? "weekly_review_opening" : "weekly_review_reply",
     schema: PerformanceReviewReplySchema,
     schemaName: "weekly_review_reply",
-    taskPrompt: reviewTurnPrompt({ employeeName: agent.name, snapshot, messages: toTranscript(params.messages), mode: params.mode }),
+    taskPrompt: reviewTurnPrompt({
+      employeeName: agent.name,
+      snapshot,
+      messages: toTranscript(params.messages),
+      mode: params.mode,
+      toolLabels: resolveEmployeeTools(agent.row).map((tool) => TOOL_LABELS[tool]),
+    }),
     include: ["company"],
     reasoningEffort: "low",
   });

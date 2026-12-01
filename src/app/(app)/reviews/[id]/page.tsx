@@ -14,6 +14,8 @@ import { parseSnapshot, parseStringList } from "@/lib/services/reviews";
 import { cn, formatDate, formatDateTime, formatUsd } from "@/lib/utils";
 import { OutcomeForm } from "./outcome-form";
 import { ReviewChat } from "./review-chat";
+import { MakeReportButton, ReportDeck } from "./report-deck";
+import { parseReviewReport } from "@/lib/agents/review-report";
 
 export const metadata: Metadata = { title: "성과 면담" };
 // 직원 답변 · 면담 정리(AI 호출)가 이 페이지의 Server Action 에서 실행된다
@@ -148,7 +150,7 @@ export default async function ReviewRoomPage({ params }: { params: Promise<{ id:
   ]);
   const requestedTodos = (ceoRequests ?? []).map((r) => r.todos).filter((t): t is NonNullable<typeof t> => Boolean(t));
 
-  const emp = review.employees as { id: string; name: string; role: string; avatar: string; position: string; is_active: boolean } | null;
+  const emp = review.employees as { id: string; name: string; role: string; avatar: string; position: string; is_active: boolean; custom_role?: unknown } | null;
   const employee = { name: emp?.name ?? "퇴사한 직원", role: emp?.role ?? "", avatar: emp?.avatar ?? "🤖" };
   const snapshot = parseSnapshot(review.snapshot);
   const progress = reviewProgress(review);
@@ -156,6 +158,8 @@ export default async function ReviewRoomPage({ params }: { params: Promise<{ id:
   const strengths = parseStringList(review.strengths);
   const improvements = parseStringList(review.improvements);
   const actionItems = parseStringList(review.action_items);
+  const report = parseReviewReport(review.report);
+  const weekLabel = formatDate(`${review.week_start}T12:00:00Z`, { month: "long", day: "numeric" }) + " 주간";
 
   return (
     <div className="grid gap-5">
@@ -172,7 +176,7 @@ export default async function ReviewRoomPage({ params }: { params: Promise<{ id:
           <h1 className="text-2xl">{employee.name} 님과의 1:1 성과 면담</h1>
           <p className="text-sm text-muted-foreground">
             {formatDate(`${review.week_start}T12:00:00Z`, { month: "long", day: "numeric", weekday: "short" })} 주간 ·{" "}
-            {roleTitleOf(employee)} · {snapshot?.positionLabel ?? emp?.position}
+            {roleTitleOf(emp ?? employee)} · {snapshot?.positionLabel ?? emp?.position}
           </p>
         </div>
         <Badge variant={REVIEW_PROGRESS_META[progress].variant}>{REVIEW_PROGRESS_META[progress].label}</Badge>
@@ -180,6 +184,28 @@ export default async function ReviewRoomPage({ params }: { params: Promise<{ id:
 
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="grid content-start gap-5">
+          {snapshot ? (
+            <section className="grid gap-3 rounded-2xl border-2 bg-card p-4">
+              <h2 className="flex items-center gap-2 font-[family-name:var(--font-cute)] text-lg">📊 이번 주 성과 보고서</h2>
+              {report ? (
+                <ReportDeck
+                  reviewId={review.id}
+                  report={report}
+                  snapshot={snapshot}
+                  employee={{ name: employee.name, title: roleTitleOf(emp ?? employee), role: employee.role, avatar: employee.avatar }}
+                  weekLabel={weekLabel}
+                  canRegenerate={Boolean(emp?.is_active)}
+                />
+              ) : emp?.is_active ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-dashed p-4">
+                  <p className="text-sm text-muted-foreground">숫자 · 차트는 시스템이 실제 기록으로 그리고, {employee.name} 님이 각 장의 글을 써요.</p>
+                  <MakeReportButton reviewId={review.id} />
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">이 면담에는 보고서가 없어요.</p>
+              )}
+            </section>
+          ) : null}
           <ReviewChat reviewId={review.id} employee={employee} initialMessages={messages ?? []} open={open} quickPrompts={quickPromptsFor(snapshot)} />
 
           {review.status === "completed" ? (

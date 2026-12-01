@@ -157,3 +157,29 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+/* 주간 성과 보고서 — "PDF 저장": 슬라이드만 한 장씩 가로(16:9) 페이지로 인쇄 */
+.report-print-root {
+  display: none;
+}
+@media print {
+  @page {
+    size: 13.333in 7.5in;
+    margin: 0;
+  }
+  body > *:not(.report-print-root) {
+    display: none !important;
+  }
+  .report-print-root {
+    display: block;
+  }
+  .report-print-root .report-slide {
+    width: 13.333in;
+    height: 7.5in;
+    border: 0;
+    border-radius: 0;
+    break-after: page;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

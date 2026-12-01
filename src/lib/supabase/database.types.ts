@@ -654,13 +654,13 @@ isOneToOne: false
                   ]
                 },"aio_performance_reviews": {
                   Row: {
-                    "action_items": Json,"applied_at": string | null,"ceo_rating": number | null,"coaching_note": string | null,"company_id": string,"completed_at": string | null,"created_at": string,"employee_commitment": string | null,"employee_id": string,"growth_goal": string | null,"id": string,"improvements": Json,"snapshot": Json,"status": string,"strengths": Json,"suggested_rating": number | null,"summary": string | null,"updated_at": string,"week_start": string
+                    "action_items": Json,"applied_at": string | null,"ceo_rating": number | null,"coaching_note": string | null,"company_id": string,"completed_at": string | null,"created_at": string,"employee_commitment": string | null,"employee_id": string,"growth_goal": string | null,"id": string,"improvements": Json,"report": Json | null,"snapshot": Json,"status": string,"strengths": Json,"suggested_rating": number | null,"summary": string | null,"updated_at": string,"week_start": string
                   }
                   Insert: {
-                    "action_items"?: Json,"applied_at"?: string | null,"ceo_rating"?: number | null,"coaching_note"?: string | null,"company_id": string,"completed_at"?: string | null,"created_at"?: string,"employee_commitment"?: string | null,"employee_id": string,"growth_goal"?: string | null,"id"?: string,"improvements"?: Json,"snapshot"?: Json,"status"?: string,"strengths"?: Json,"suggested_rating"?: number | null,"summary"?: string | null,"updated_at"?: string,"week_start": string
+                    "action_items"?: Json,"applied_at"?: string | null,"ceo_rating"?: number | null,"coaching_note"?: string | null,"company_id": string,"completed_at"?: string | null,"created_at"?: string,"employee_commitment"?: string | null,"employee_id": string,"growth_goal"?: string | null,"id"?: string,"improvements"?: Json,"report"?: Json | null,"snapshot"?: Json,"status"?: string,"strengths"?: Json,"suggested_rating"?: number | null,"summary"?: string | null,"updated_at"?: string,"week_start": string
                   }
                   Update: {
-                    "action_items"?: Json,"applied_at"?: string | null,"ceo_rating"?: number | null,"coaching_note"?: string | null,"company_id"?: string,"completed_at"?: string | null,"created_at"?: string,"employee_commitment"?: string | null,"employee_id"?: string,"growth_goal"?: string | null,"id"?: string,"improvements"?: Json,"snapshot"?: Json,"status"?: string,"strengths"?: Json,"suggested_rating"?: number | null,"summary"?: string | null,"updated_at"?: string,"week_start"?: string
+                    "action_items"?: Json,"applied_at"?: string | null,"ceo_rating"?: number | null,"coaching_note"?: string | null,"company_id"?: string,"completed_at"?: string | null,"created_at"?: string,"employee_commitment"?: string | null,"employee_id"?: string,"growth_goal"?: string | null,"id"?: string,"improvements"?: Json,"report"?: Json | null,"snapshot"?: Json,"status"?: string,"strengths"?: Json,"suggested_rating"?: number | null,"summary"?: string | null,"updated_at"?: string,"week_start"?: string
                   }
                   Relationships: [
                     {
