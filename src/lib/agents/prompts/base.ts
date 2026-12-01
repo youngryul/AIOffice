@@ -16,10 +16,16 @@ export interface PromptEmployee {
   growth_focus?: string | null;
 }
 
+/** 그날그날 바뀌는 지시 (직원 행이 아니라 회사 단위) */
+export interface DailyInstructions {
+  /** 아침 브리핑에서 CEO 가 전 직원에게 공유한 오늘의 지시 (formatDirectivesForEmployee) */
+  ceoDirective?: string | null;
+}
+
 /**
- * System Instructions = 공통 규칙 + Role Prompt + 직급/권한 + 성격 + CEO 가 설정한 추가 지시.
+ * System Instructions = 공통 규칙 + Role Prompt + 직급/권한 + 성격 + 면담 지침 + 오늘의 CEO 지시 + CEO 가 설정한 추가 지시.
  */
-export function buildInstructions(employee: PromptEmployee, today: string): string {
+export function buildInstructions(employee: PromptEmployee, today: string, daily: DailyInstructions = {}): string {
   const role = ROLE_CATALOG[employee.role];
   const position = POSITION_CONFIG[employee.position];
   return [
@@ -33,6 +39,7 @@ export function buildInstructions(employee: PromptEmployee, today: string): stri
     employee.interests.length ? `[CEO 가 지정한 관심 분야] ${employee.interests.join(", ")}` : null,
     employee.personality ? `[업무 성향] ${employee.personality} (단, 캐릭터성보다 업무 정확성이 우선이다)` : null,
     employee.growth_focus ? `[주간 성과 면담에서 CEO 와 합의한 개선 지침 — 이번 주 모든 업무에 반영한다]\n${employee.growth_focus}` : null,
+    daily.ceoDirective ?? null,
     employee.system_prompt ? `[CEO 추가 지시]\n${employee.system_prompt}` : null,
   ]
     .filter(Boolean)

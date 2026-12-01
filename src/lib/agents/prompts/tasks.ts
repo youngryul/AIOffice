@@ -8,9 +8,14 @@ export function morningMeetingPrompt(params: {
   yesterdayTrends: string;
   pendingFollowups: string;
   projects: string;
+  /** 아침 브리핑에서 CEO 가 내린 오늘의 지시 (formatDirectivesForMeeting) */
+  ceoDirectives?: string;
 }): string {
   return `
 오늘의 Morning Meeting 을 진행한다. 너는 오늘 각 직원에게 업무를 배분해야 한다.
+
+### CEO 오늘의 업무 지시 (최우선 반영 — 직원별 적용 포인트는 아침 브리핑에서 이미 공유함)
+${params.ceoDirectives ?? "(오늘 CEO 지시 없음)"}
 
 ### 직원 목록 (employee_index 로 참조)
 ${params.employeesList}
@@ -27,6 +32,7 @@ ${params.pendingFollowups}
 규칙:
 - 비서실장(본인)을 제외한 모든 직원에게 정확히 1개의 업무를 배정한다.
 - 리서처에게는 "오늘 조사할 구체적인 주제"와 검색 키워드 3~6개를 준다. 어제 이미 다룬 내용과 겹치지 않게 한다.
+- CEO 오늘의 지시가 있으면 업무 주제·키워드·우선순위에 가장 먼저 반영하고, 지시와 관련된 업무의 reason 에 어떻게 반영했는지 쓴다.
 - CEO 관심 분야와 진행 중 프로젝트를 반영한다.
 - 사업기회 분석가에게는 "오늘 리서치 결과를 바탕으로 한 분석" 업무를, 콘텐츠 기획자에게는 "오늘 주요 트렌드 기반 콘텐츠" 업무를 준다.
 - 각 업무의 reason 에 왜 오늘 이 업무가 중요한지 쓴다.

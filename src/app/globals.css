@@ -88,6 +88,20 @@
   --animate-typing: typing 0.9s steps(2) infinite;
   --animate-blink: blink 1.6s ease-in-out infinite;
   --animate-wiggle: wiggle 3s ease-in-out infinite;
+  /* 채팅 말풍선이 말하는 사람 쪽에서 살짝 떠오르며 등장 */
+  --animate-pop-in: pop-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* 전사 공유 "확인 ✓" 도장 */
+  --animate-stamp: stamp 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes stamp {
+  0% { opacity: 0; transform: scale(0.6) rotate(-8deg); }
+  70% { opacity: 1; transform: scale(1.06) rotate(1deg); }
+  100% { opacity: 1; transform: none; }
 }
 
 @keyframes wiggle {

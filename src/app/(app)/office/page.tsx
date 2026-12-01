@@ -3,6 +3,8 @@ import { requireCompany } from "@/lib/services/session";
 import { getLatestRun, getOfficeEmployees } from "@/lib/services/queries";
 import { featureFlags } from "@/lib/env";
 import { resolveSchedule } from "@/lib/schedule";
+import { dateInTz } from "@/lib/time";
+import { CeoDirectiveBanner } from "@/components/app/ceo-directive-banner";
 import { OfficeView } from "@/components/app/office-view";
 import { WorkdayRunner } from "@/components/app/workday-runner";
 import { PageHeader } from "@/components/ui/misc";
@@ -11,12 +13,23 @@ export const metadata: Metadata = { title: "오피스" };
 
 export default async function OfficePage() {
   const { supabase, companyId, settings } = await requireCompany();
-  const [employees, run] = await Promise.all([getOfficeEmployees(supabase, companyId, settings.timezone), getLatestRun(supabase, companyId)]);
+  const [employees, run, { data: directives }] = await Promise.all([
+    getOfficeEmployees(supabase, companyId, settings.timezone),
+    getLatestRun(supabase, companyId),
+    supabase
+      .from("aio_ceo_directives")
+      .select("id, content")
+      .eq("company_id", companyId)
+      .eq("directive_date", dateInTz(new Date(), settings.timezone))
+      .not("content", "is", null)
+      .order("created_at"),
+  ]);
   const schedule = resolveSchedule(settings.schedule);
 
   return (
     <div className="grid gap-6">
       <PageHeader title="AI 오피스" description="AI 직원들이 실제 회사처럼 출근해서 조사하고, 회의하고, 보고합니다." />
+      <CeoDirectiveBanner directives={(directives ?? []).map((d) => ({ id: d.id, content: d.content as string }))} />
       <div className="rounded-xl border bg-card p-4">
         <WorkdayRunner initialRun={run} aiReady={featureFlags().openai} />
       </div>

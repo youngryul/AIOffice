@@ -97,6 +97,31 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"aio_ceo_directives": {
+                  Row: {
+                    "company_id": string,"content": string | null,"cos_employee_id": string | null,"cos_reply": string | null,"created_at": string,"directive_date": string,"id": string,"team_notes": Json
+                  }
+                  Insert: {
+                    "company_id": string,"content"?: string | null,"cos_employee_id"?: string | null,"cos_reply"?: string | null,"created_at"?: string,"directive_date": string,"id"?: string,"team_notes"?: Json
+                  }
+                  Update: {
+                    "company_id"?: string,"content"?: string | null,"cos_employee_id"?: string | null,"cos_reply"?: string | null,"created_at"?: string,"directive_date"?: string,"id"?: string,"team_notes"?: Json
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_ceo_directives_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_ceo_directives_cos_employee_id_fkey"
+      columns: ["cos_employee_id"]
+isOneToOne: false
+      referencedRelation: "aio_employees"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"aio_ceo_todo_requests": {
                   Row: {
                     "company_id": string,"created_at": string,"employee_id": string,"id": string,"request_note": string | null,"review_id": string | null,"todo_id": string

@@ -6,6 +6,8 @@ import { MorningPlanSchema, type MorningPlan } from "@/lib/agents/schemas";
 import { morningMeetingPrompt } from "@/lib/agents/prompts/tasks";
 import { formatTrends, recentTrends } from "@/lib/tools/trendSearch";
 import { activeProjects, formatProjects } from "@/lib/tools/projectContext";
+import { getDirectivesForDate } from "@/lib/tools/ceoDirectives";
+import { formatDirectivesForMeeting } from "@/lib/agents/prompts/directive";
 import type { AgentEmployee } from "@/lib/agents/agent";
 import type { WorkflowContext } from "../context";
 import { createMeeting, taskTypeForRole, validIndex } from "../helpers";
@@ -45,7 +47,7 @@ export async function morningMeetingStage(ctx: WorkflowContext) {
 
   await Promise.all(ctx.employees.map((e) => e.setStatus("meeting")));
 
-  const [trends, projects, followupsRes] = await Promise.all([
+  const [trends, projects, followupsRes, directives] = await Promise.all([
     recentTrends(ctx.db, ctx.company.id, { days: 3, limit: 10 }),
     activeProjects(ctx.db, ctx.company.id),
     // CEO 가 지시한 추가 조사(아직 Run 에 배정되지 않은 Task)를 오늘 Run 에 편입
@@ -57,6 +59,8 @@ export async function morningMeetingStage(ctx: WorkflowContext) {
       .eq("status", "TODO")
       .order("created_at")
       .limit(10),
+    // 아침 브리핑에서 CEO 가 내린 오늘의 지시 → 업무 배정에 최우선 반영
+    getDirectivesForDate(ctx.db, ctx.company.id, ctx.today),
   ]);
   const followups = followupsRes.data ?? [];
   if (followups.length) {
@@ -82,6 +86,7 @@ export async function morningMeetingStage(ctx: WorkflowContext) {
         yesterdayTrends: formatTrends(trends),
         pendingFollowups: followups.length ? followups.map((t) => `- ${t.title}`).join("\n") : "(없음)",
         projects: formatProjects(projects.filter((p) => p.auto_research)),
+        ceoDirectives: formatDirectivesForMeeting(directives, new Map(workers.map((e) => [e.id, e.name])), ctx.company.timezone),
       }),
     });
     plan = result.output;
@@ -131,6 +136,10 @@ export async function morningMeetingStage(ctx: WorkflowContext) {
     participantIds: ctx.employees.map((e) => e.id),
   });
   const messages: TablesInsert<"aio_meeting_messages">[] = [];
+  // 회의는 비서실장이 CEO 의 오늘 지시를 전달하는 것으로 시작한다
+  for (const d of directives) {
+    messages.push({ meeting_id: meeting.id, company_id: ctx.company.id, employee_id: cos?.id ?? null, round: 1, stance: "opinion", content: `📢 CEO 오늘의 지시: "${d.content}"` });
+  }
   if (plan) {
     messages.push({ meeting_id: meeting.id, company_id: ctx.company.id, employee_id: cos?.id ?? null, round: 1, stance: "opinion", content: plan.focus_summary });
   }
@@ -166,5 +175,7 @@ export async function morningMeetingStage(ctx: WorkflowContext) {
     .update({ plan: toJson(plan ?? { focus_summary: "기본 업무 배분", agenda: [], assignments: [] }) })
     .eq("id", ctx.run.id);
   await Promise.all(ctx.employees.map((e) => e.setStatus("working")));
-  ctx.log(`📋 아침 회의: ${rows.length}개 업무 배정${followups.length ? `, CEO 후속 지시 ${followups.length}건 편입` : ""}`);
+  ctx.log(
+    `📋 아침 회의: ${rows.length}개 업무 배정${followups.length ? `, CEO 후속 지시 ${followups.length}건 편입` : ""}${directives.length ? `, CEO 오늘의 지시 ${directives.length}건 반영` : ""}`,
+  );
 }

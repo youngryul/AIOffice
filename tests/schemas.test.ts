@@ -10,6 +10,7 @@ import {
   MorningPlanSchema,
   PerformanceReviewReplySchema,
   PerformanceReviewSummarySchema,
+  CeoDirectiveAckSchema,
   ReviewOutputSchema,
   WorkOutputSchema,
 } from "@/lib/agents/schemas";
@@ -49,6 +50,7 @@ const SCHEMAS = {
   feedback_lesson: MemorySummarySchema,
   performance_review_reply: PerformanceReviewReplySchema,
   performance_review_summary: PerformanceReviewSummarySchema,
+  ceo_directive_ack: CeoDirectiveAckSchema,
 };
 
 describe("Structured Output schemas", () => {

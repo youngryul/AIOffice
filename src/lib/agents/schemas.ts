@@ -308,3 +308,17 @@ export const PerformanceReviewSummarySchema = z.object({
     .describe("면담에서 직원이 CEO 에게 직접 해 달라고 요청한 일 0~3개 (권한·예산·결정·자료 제공·외부 연락 등). 직원 스스로 할 수 있는 일은 제외. 없으면 빈 배열"),
 });
 export type PerformanceReviewSummary = z.infer<typeof PerformanceReviewSummarySchema>;
+
+/** 아침 브리핑 — 비서실장이 CEO 의 오늘 지시를 접수하며 직원별 적용 포인트로 풀어 준다 */
+export const CeoDirectiveAckSchema = z.object({
+  reply: z.string().describe("CEO 에게 하는 접수 답변. 존댓말 구어체 1~3문장. 목록·마크다운 금지"),
+  notes: z
+    .array(
+      z.object({
+        employee_index: z.number().describe("직원 목록의 번호"),
+        note: z.string().describe("이 지시가 그 직원의 오늘 업무에 어떻게 적용되는지 한 줄 (40자 안팎, 구체적 행동)"),
+      }),
+    )
+    .describe("직원 목록의 모든 직원에게 정확히 1개씩"),
+});
+export type CeoDirectiveAck = z.infer<typeof CeoDirectiveAckSchema>;

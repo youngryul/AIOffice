@@ -13,9 +13,11 @@ import { activeProjects, formatProjects } from "@/lib/tools/projectContext";
 import { recentCompanyRecords } from "@/lib/tools/database";
 import { formatCompanyContext, type CompanyContext } from "@/lib/tools/companyContext";
 import { ceoMessagesForPrompt } from "@/lib/services/ceo-todos";
+import { getDirectivesForDate } from "@/lib/tools/ceoDirectives";
 import type { Position, RoleKey, TrendCategory } from "@/lib/types/domain";
 import { POSITION_CONFIG, hasPermission, type Permission } from "./positions";
 import { buildInput, buildInstructions, type ContextSections } from "./prompts/base";
+import { formatDirectivesForEmployee } from "./prompts/directive";
 
 export type EmployeeRow = Tables<"aio_employees">;
 
@@ -148,8 +150,18 @@ export class AgentEmployee {
     };
   }
 
+  private directivesPromise: Promise<string | null> | null = null;
+
+  /** 오늘의 CEO 지시 (아침 브리핑에서 전 직원 공유) — 인스턴스(= 업무 단계)당 한 번만 읽는다 */
+  private todayDirectives(): Promise<string | null> {
+    this.directivesPromise ??= getDirectivesForDate(this.db, this.company.id, this.today).then((d) =>
+      formatDirectivesForEmployee(d, this.id, this.company.timezone),
+    );
+    return this.directivesPromise;
+  }
+
   async run<S extends z.ZodType>(opts: AgentRunOptions<S>): Promise<StructuredCallResult<z.infer<S>>> {
-    const context = await this.loadContext(opts);
+    const [context, ceoDirective] = await Promise.all([this.loadContext(opts), this.todayDirectives()]);
 
     let tools: Awaited<ReturnType<ReturnType<typeof getWebSearchProvider>["prepare"]>>["tools"] = [];
     let externalContent: string | null = null;
@@ -183,6 +195,7 @@ export class AgentEmployee {
           growth_focus: this.row.growth_focus,
         },
         this.today,
+        { ceoDirective },
       ),
       input: buildInput(context, taskPrompt),
       tools: tools.length ? tools : undefined,

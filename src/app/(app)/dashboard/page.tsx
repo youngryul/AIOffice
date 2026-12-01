@@ -4,20 +4,26 @@ import { requireCompany } from "@/lib/services/session";
 import { getCostSummary, getLatestRun, getOfficeEmployees } from "@/lib/services/queries";
 import { featureFlags } from "@/lib/env";
 import { startOfDayInTz } from "@/lib/time";
+import { loadMorningBriefing } from "@/lib/services/briefing";
 import { BriefView } from "@/components/app/brief-view";
+import { MorningBriefing } from "@/components/app/morning-briefing";
 import { OfficeView } from "@/components/app/office-view";
 import { WorkdayRunner } from "@/components/app/workday-runner";
 import { Stat } from "@/components/ui/misc";
 import { formatUsd } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "대시보드" };
+// 아침 브리핑의 CEO 지시 접수(비서실장 AI 호출)가 이 페이지의 Server Action 에서 실행된다
+export const maxDuration = 60;
 
 export default async function DashboardPage() {
-  const { supabase, companyId, company, settings } = await requireCompany();
+  const session = await requireCompany();
+  const { supabase, companyId, company, settings } = session;
   const tz = settings.timezone;
   const dayStart = startOfDayInTz(new Date(), tz).toISOString();
 
-  const [{ data: brief }, { data: approvals }, employees, run, cost, todayTasks, trends, opps, contents] = await Promise.all([
+  const [briefing, { data: brief }, { data: approvals }, employees, run, cost, todayTasks, trends, opps, contents] = await Promise.all([
+    loadMorningBriefing(session),
     supabase.from("aio_daily_briefs").select("*").eq("company_id", companyId).order("brief_date", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("aio_approvals").select("id, title, type, recommendation").eq("company_id", companyId).eq("status", "PENDING").order("created_at", { ascending: false }).limit(5),
     getOfficeEmployees(supabase, companyId, tz),
@@ -36,6 +42,8 @@ export default async function DashboardPage() {
 
   return (
     <div className="grid gap-8">
+      <MorningBriefing data={briefing} aiReady={featureFlags().openai} />
+
       <section aria-labelledby="brief-heading" className="grid gap-3">
         <div className="flex items-end justify-between">
           <h1 id="brief-heading" className="text-2xl font-bold tracking-tight">

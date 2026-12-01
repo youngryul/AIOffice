@@ -26,6 +26,9 @@ interface StageLog {
 
 const VISIBLE_STAGES = WORKFLOW_STAGES.filter((s) => s !== "done");
 
+/** 페이지의 다른 곳(아침 브리핑 등)에서 업무 시작을 요청할 때 window 에 보내는 이벤트 */
+export const START_WORKDAY_EVENT = "aio:start-workday";
+
 async function post<T>(url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method: "POST",
@@ -97,6 +100,20 @@ export function WorkdayRunner({ initialRun, aiReady, compact = false }: { initia
       toast.error(err instanceof Error ? err.message : String(err));
     }
   }
+
+  // 아침 브리핑의 "업무 시작" 버튼 → 이 실행기가 시작한다 (진행 중이면 무시)
+  const requestStartRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    requestStartRef.current = () => {
+      if (run?.status === "running" || busy || !aiReady) return;
+      void start();
+    };
+  });
+  useEffect(() => {
+    const onStart = () => requestStartRef.current();
+    window.addEventListener(START_WORKDAY_EVENT, onStart);
+    return () => window.removeEventListener(START_WORKDAY_EVENT, onStart);
+  }, []);
 
   async function cancel() {
     if (!run) return;
