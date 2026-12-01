@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { SproutIcon } from "lucide-react";
 import { toast } from "sonner";
 import { SubmitButton } from "@/components/app/submit-button";
@@ -21,10 +22,15 @@ interface Props {
 export function OutcomeForm({ reviewId, employeeName, defaultRating, growthGoal, coachingNote, applied }: Props) {
   const [state, action] = useActionState<ReviewActionState, FormData>(applyReviewOutcome.bind(null, reviewId), {});
   const [rating, setRating] = useState(defaultRating);
+  const router = useRouter();
   useEffect(() => {
     if (state.error) toast.error(state.error);
-    if (state.ok) toast.success(`${employeeName} 님의 성장 계획을 반영했어요. 다음 업무부터 적용됩니다.`);
-  }, [state, employeeName]);
+    if (state.ok) {
+      // 면담 완료 → 알림을 띄우고 면담 목록으로 (Toaster 는 루트 레이아웃에 있어 이동해도 알림이 남는다)
+      toast.success(`${employeeName} 님과의 면담을 마쳤어요. 성장 계획은 다음 업무부터 적용됩니다.`);
+      router.push("/reviews");
+    }
+  }, [state, employeeName, router]);
 
   return (
     <form action={action} className="grid gap-4">
