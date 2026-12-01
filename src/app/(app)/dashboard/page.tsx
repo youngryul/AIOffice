@@ -62,7 +62,7 @@ export default async function DashboardPage() {
             </h2>
             <p className="text-sm text-muted-foreground">직원을 클릭하면 현재 업무와 성과를 볼 수 있습니다.</p>
           </div>
-          <WorkdayRunner initialRun={run} aiReady={featureFlags().openai} compact />
+          <WorkdayRunner initialRun={run} aiReady={featureFlags().openai} workMode={settings.work_mode as "REAL" | "FAST"} compact />
         </div>
         <OfficeView employees={employees} live={run?.status === "running"} />
         {run ? (

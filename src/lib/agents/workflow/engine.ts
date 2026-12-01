@@ -4,7 +4,7 @@ import { toJson } from "@/lib/supabase/json";
 import { env } from "@/lib/env";
 import { AiNotConfiguredError, BudgetExceededError, errorMessage } from "@/lib/ai/errors";
 import { dateInTz } from "@/lib/time";
-import { WORKFLOW_STAGES, type WorkMode, type WorkSchedule, type WorkflowStage } from "@/lib/types/domain";
+import { WORKFLOW_STAGES, type WorkMode, type WorkflowStage } from "@/lib/types/domain";
 import { loadWorkflowContext, type RunRow, type WorkflowContext } from "./context";
 import { morningMeetingStage } from "./stages/morningMeeting";
 import { researchStage } from "./stages/research";
@@ -32,18 +32,8 @@ const STAGE_HANDLERS: Record<ActiveStage, (ctx: WorkflowContext) => Promise<void
   executive_summary: executiveSummaryStage,
 };
 
-/** REAL MODE 에서 각 단계가 실행되는 업무시간 (company_settings.schedule 키) */
-export const STAGE_SCHEDULE_KEY: Record<ActiveStage, keyof WorkSchedule> = {
-  morning_meeting: "morning_meeting",
-  research: "research",
-  team_review: "team_review",
-  analysis: "content",
-  content: "content",
-  // 콘텐츠 기획이 끝나면 바로 이어서 (별도 시간표 없음)
-  build_design: "content",
-  executive_meeting: "executive_meeting",
-  executive_summary: "ceo_report",
-};
+// REAL MODE 단계별 실행 시각은 @/lib/schedule 의 STAGE_SCHEDULE_KEY (화면 · API · cron 이 같은 규칙을 쓴다)
+export { STAGE_SCHEDULE_KEY } from "@/lib/schedule";
 
 /** 단계 실패 시 재시도 횟수 (이후 Run 은 failed) */
 export const MAX_STAGE_RETRIES = 2;

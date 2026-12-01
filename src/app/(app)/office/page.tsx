@@ -31,7 +31,7 @@ export default async function OfficePage() {
       <PageHeader title="AI 오피스" description="AI 직원들이 실제 회사처럼 출근해서 조사하고, 회의하고, 보고합니다." />
       <CeoDirectiveBanner directives={(directives ?? []).map((d) => ({ id: d.id, content: d.content as string }))} />
       <div className="rounded-xl border bg-card p-4">
-        <WorkdayRunner initialRun={run} aiReady={featureFlags().openai} />
+        <WorkdayRunner initialRun={run} aiReady={featureFlags().openai} workMode={settings.work_mode as "REAL" | "FAST"} />
       </div>
       <OfficeView employees={employees} live={run?.status === "running"} />
       <section className="rounded-xl border bg-card p-4">
@@ -60,7 +60,11 @@ export default async function OfficePage() {
         </ol>
         {settings.work_mode === "FAST" ? (
           <p className="mt-3 text-xs text-muted-foreground">FAST MODE 에서는 위 시간표와 무관하게 버튼을 누르면 하루 업무 사이클을 몇 분 안에 실행합니다.</p>
-        ) : null}
+        ) : (
+          <p className="mt-3 text-xs text-muted-foreground">
+            REAL MODE: 이 화면이나 대시보드를 열어 두면 위 시간표대로 출근 · 단계 진행 · 퇴근해요. 브라우저를 닫아도 진행되게 하려면 Supabase Cron 을 설정하세요 (설정 화면 안내 참고).
+          </p>
+        )}
       </section>
     </div>
   );

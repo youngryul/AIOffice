@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CheckCircle2Icon, Loader2Icon, PlayIcon, SquareIcon, XCircleIcon } from "lucide-react";
+import { CheckCircle2Icon, ClockIcon, Loader2Icon, PlayIcon, SquareIcon, XCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { STAGE_LABELS } from "@/lib/labels";
 import { WORKFLOW_STAGES, type WorkflowStage } from "@/lib/types/domain";
 import { cn } from "@/lib/utils";
+import type { RealPlan } from "@/lib/schedule";
 
 export interface RunSnapshot {
   id: string;
@@ -40,15 +41,81 @@ async function post<T>(url: string, body?: unknown): Promise<T> {
   return json;
 }
 
+/** REAL MODE: 화면이 열려 있는 동안 시간표를 확인하는 간격 */
+const REAL_TICK_MS = 60_000;
+
+/** REAL MODE 현재 상태 한 줄 */
+export function realPlanLabel(plan: RealPlan | null): string {
+  if (!plan) return "근무 시간표 확인 중…";
+  switch (plan.kind) {
+    case "before_start":
+      return `⏰ ${plan.at} 출근 예정`;
+    case "start_now":
+      return "☀️ 출근 중…";
+    case "wait_stage":
+      return `⏳ 다음 단계: ${STAGE_LABELS[plan.stage] ?? plan.stage} (${plan.at} 시작)`;
+    case "run_stage":
+      return `${STAGE_LABELS[plan.stage] ?? plan.stage} 진행 중…`;
+    case "after_hours":
+      return "🌙 퇴근 시간이에요. 내일 출근 시간에 다시 시작해요.";
+    case "day_off":
+      return "🏖️ 오늘은 쉬는 날이에요.";
+    case "done_today":
+      return "✅ 오늘 업무를 마쳤어요.";
+  }
+}
+
 /**
  * FAST MODE 실행기: 시작 → 단계별 advance 반복 → 완료.
+ * REAL MODE: 1분마다 /api/workday/tick → 근무 시간표가 된 단계만 진행 (브라우저가 cron 역할을 대신한다).
  * 각 단계가 끝날 때마다 화면(서버 컴포넌트)을 새로고침해 결과가 바로 보이게 한다.
  */
-export function WorkdayRunner({ initialRun, aiReady, compact = false }: { initialRun: RunSnapshot | null; aiReady: boolean; compact?: boolean }) {
+export function WorkdayRunner({
+  initialRun,
+  aiReady,
+  compact = false,
+  workMode = "FAST",
+}: {
+  initialRun: RunSnapshot | null;
+  aiReady: boolean;
+  compact?: boolean;
+  workMode?: "REAL" | "FAST";
+}) {
   const router = useRouter();
   const [run, setRun] = useState<RunSnapshot | null>(initialRun);
   const [busy, setBusy] = useState(false);
+  const [plan, setPlan] = useState<RealPlan | null>(null);
   const stopRef = useRef(false);
+  const isReal = workMode === "REAL";
+
+  // REAL MODE: 열려 있는 동안 1분마다 시간표 확인 (단계 실행 중이면 그 요청이 끝난 뒤 다음 확인)
+  useEffect(() => {
+    if (!isReal || !aiReady) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const tick = async () => {
+      try {
+        const res = await post<{ run: RunSnapshot | null; plan: RealPlan | null; actions: string[] }>("/api/workday/tick");
+        if (!alive) return;
+        setRun(res.run);
+        setPlan(res.plan);
+        if (res.actions.length) {
+          if (res.actions.includes("real:start")) toast("☀️ 출근! 근무 시간표대로 업무를 진행해요.");
+          if (res.actions.includes("real:done")) toast.success("오늘 업무가 끝났습니다. CEO Brief 와 결재 안건을 확인하세요!");
+          router.refresh();
+        }
+      } catch (err) {
+        if (alive) console.error("[real-mode] tick failed", err);
+      } finally {
+        if (alive) timer = setTimeout(() => void tick(), REAL_TICK_MS);
+      }
+    };
+    timer = setTimeout(() => void tick(), 0);
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [isReal, aiReady, router]);
 
   const drive = useCallback(
     async (start: RunSnapshot) => {
@@ -82,7 +149,8 @@ export function WorkdayRunner({ initialRun, aiReady, compact = false }: { initia
 
   // 페이지를 열었을 때 진행 중인 Run 이 있으면 이어서 진행
   useEffect(() => {
-    const timer = initialRun?.status === "running" ? setTimeout(() => void drive(initialRun), 0) : null;
+    // REAL MODE Run 은 시간표(위 tick)가 진행한다 — 여기서 연달아 돌리면 하루 업무가 한꺼번에 끝나 버린다
+    const timer = initialRun?.status === "running" && !isReal ? setTimeout(() => void drive(initialRun), 0) : null;
     return () => {
       if (timer) clearTimeout(timer);
       stopRef.current = true;
@@ -105,7 +173,7 @@ export function WorkdayRunner({ initialRun, aiReady, compact = false }: { initia
   const requestStartRef = useRef<() => void>(() => {});
   useEffect(() => {
     requestStartRef.current = () => {
-      if (run?.status === "running" || busy || !aiReady) return;
+      if (isReal || run?.status === "running" || busy || !aiReady) return;
       void start();
     };
   });
@@ -130,7 +198,19 @@ export function WorkdayRunner({ initialRun, aiReady, compact = false }: { initia
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        {running ? (
+        {isReal ? (
+          <>
+            <span className="inline-flex items-center gap-1.5 rounded-full border-2 bg-card px-3 py-1.5 text-sm">
+              {plan?.kind === "run_stage" || plan?.kind === "start_now" ? <Loader2Icon className="size-4 animate-spin" /> : <ClockIcon className="size-4 text-primary" />}
+              <b className="text-xs text-muted-foreground">REAL MODE</b> {aiReady ? realPlanLabel(plan) : "OPENAI_API_KEY 설정 필요"}
+            </span>
+            {running ? (
+              <Button variant="ghost" size="sm" onClick={cancel}>
+                <SquareIcon /> 오늘 업무 중단
+              </Button>
+            ) : null}
+          </>
+        ) : running ? (
           <>
             <Button disabled>
               <Loader2Icon className="animate-spin" /> {STAGE_LABELS[run.stage as WorkflowStage] ?? run.stage} 진행 중…

@@ -84,9 +84,9 @@ export default async function SettingsPage() {
           workdays={settings.workdays}
           schedule={resolveSchedule(settings.schedule)}
         />
-        {settings.work_mode === "REAL" && !flags.cron ? (
+        {settings.work_mode === "REAL" ? (
           <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            REAL MODE 는 Cron 이 <code>/api/cron/tick</code> 을 호출해야 동작합니다. CRON_SECRET 환경변수와 Supabase Cron / Vercel Cron 을 설정하세요 (README).
+            REAL MODE 는 오피스 · 대시보드 화면이 열려 있는 동안 시간표대로 진행돼요. 브라우저를 닫아도 진행되게 하려면 CRON_SECRET 환경변수를 넣고 Supabase Cron(5분 간격, <code>supabase/cron/schedule_cron.sql</code>)을 설정하세요. Vercel 무료 플랜의 Cron 은 하루 1번이라 REAL MODE 에 부족해요.
           </p>
         ) : null}
       </section>
