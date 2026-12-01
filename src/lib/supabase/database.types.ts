@@ -97,6 +97,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"aio_ceo_todo_requests": {
+                  Row: {
+                    "company_id": string,"created_at": string,"employee_id": string,"id": string,"request_note": string | null,"review_id": string | null,"todo_id": string
+                  }
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"employee_id": string,"id"?: string,"request_note"?: string | null,"review_id"?: string | null,"todo_id": string
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"employee_id"?: string,"id"?: string,"request_note"?: string | null,"review_id"?: string | null,"todo_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_ceo_todo_requests_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_ceo_todo_requests_employee_id_fkey"
+      columns: ["employee_id"]
+isOneToOne: false
+      referencedRelation: "aio_employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_ceo_todo_requests_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "aio_performance_reviews"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_ceo_todo_requests_todo_id_fkey"
+      columns: ["todo_id"]
+isOneToOne: false
+      referencedRelation: "aio_ceo_todos"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"aio_ceo_todos": {
+                  Row: {
+                    "company_id": string,"created_at": string,"detail": string | null,"id": string,"priority": string,"resolution_note": string | null,"resolved_at": string | null,"source": string,"status": string,"title": string,"updated_at": string
+                  }
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"detail"?: string | null,"id"?: string,"priority"?: string,"resolution_note"?: string | null,"resolved_at"?: string | null,"source"?: string,"status"?: string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"detail"?: string | null,"id"?: string,"priority"?: string,"resolution_note"?: string | null,"resolved_at"?: string | null,"source"?: string,"status"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_ceo_todos_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"aio_companies": {
                   Row: {
                     "brand_direction": string | null,"brand_topics": (string)[],"created_at": string,"goals": string | null,"id": string,"interests": (string)[],"is_demo": boolean,"mission": string | null,"name": string,"onboarding_completed": boolean,"owner_id": string,"reference_sites": Json,"research_keywords": (string)[],"updated_at": string
@@ -238,6 +294,37 @@ isOneToOne: false
       columns: ["run_id"]
 isOneToOne: false
       referencedRelation: "aio_workday_runs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"aio_employee_messages": {
+                  Row: {
+                    "company_id": string,"content": string,"created_at": string,"employee_id": string,"id": string,"kind": string,"read_at": string | null,"sender": string,"todo_id": string | null
+                  }
+                  Insert: {
+                    "company_id": string,"content": string,"created_at"?: string,"employee_id": string,"id"?: string,"kind"?: string,"read_at"?: string | null,"sender"?: string,"todo_id"?: string | null
+                  }
+                  Update: {
+                    "company_id"?: string,"content"?: string,"created_at"?: string,"employee_id"?: string,"id"?: string,"kind"?: string,"read_at"?: string | null,"sender"?: string,"todo_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_employee_messages_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_employee_messages_employee_id_fkey"
+      columns: ["employee_id"]
+isOneToOne: false
+      referencedRelation: "aio_employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_employee_messages_todo_id_fkey"
+      columns: ["todo_id"]
+isOneToOne: false
+      referencedRelation: "aio_ceo_todos"
       referencedColumns: ["id"]
     }
                   ]

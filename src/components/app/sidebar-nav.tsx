@@ -6,6 +6,7 @@ import {
   Building2Icon,
   CalendarDaysIcon,
   CheckSquareIcon,
+  ClipboardListIcon,
   FileSearchIcon,
   FileTextIcon,
   FolderKanbanIcon,
@@ -27,6 +28,7 @@ const NAV = [
   { href: "/office", label: "오피스", icon: Building2Icon },
   { href: "/report", label: "일일 보고서", icon: FileTextIcon },
   { href: "/approvals", label: "CEO 결재", icon: CheckSquareIcon, badgeKey: "approvals" as const },
+  { href: "/ceo-todos", label: "CEO 할 일", icon: ClipboardListIcon, badgeKey: "ceoTodos" as const },
   { href: "/employees", label: "직원", icon: UsersIcon },
   { href: "/reviews", label: "성과 면담", icon: MessageCircleHeartIcon, badgeKey: "reviews" as const },
   { href: "/tasks", label: "업무", icon: ListTodoIcon },
@@ -45,10 +47,12 @@ export function SidebarNav({
   pendingApprovals,
   pendingReviews = 0,
   reviewsOverdue = false,
+  openCeoTodos = 0,
 }: {
   pendingApprovals: number;
   pendingReviews?: number;
   reviewsOverdue?: boolean;
+  openCeoTodos?: number;
 }) {
   const pathname = usePathname();
   const activeHref = NAV.map((n) => n.href)
@@ -75,6 +79,11 @@ export function SidebarNav({
             <span className="flex-1">{item.label}</span>
             {item.badgeKey === "approvals" && pendingApprovals > 0 ? (
               <span className="rounded-full bg-rose-500 px-1.5 text-[10px] font-semibold text-white">{pendingApprovals}</span>
+            ) : null}
+            {item.badgeKey === "ceoTodos" && openCeoTodos > 0 ? (
+              <span className="rounded-full bg-sky-500 px-1.5 text-[10px] font-semibold text-white" title={`직원들이 요청한 CEO 할 일 ${openCeoTodos}건`}>
+                {openCeoTodos}
+              </span>
             ) : null}
             {item.badgeKey === "reviews" && pendingReviews > 0 ? (
               <span

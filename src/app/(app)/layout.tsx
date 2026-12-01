@@ -11,10 +11,12 @@ import { isMondayInTz, weekStartInTz } from "@/lib/time";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { supabase, company, settings, companyId, email } = await requireCompany();
   const weekStart = weekStartInTz(new Date(), settings.timezone);
-  const [{ count: pendingApprovals }, { count: activeEmployees }, { count: reviewedThisWeek, error: reviewsError }] = await Promise.all([
+  const [{ count: pendingApprovals }, { count: activeEmployees }, { count: reviewedThisWeek, error: reviewsError }, { count: openCeoTodos }] = await Promise.all([
     supabase.from("aio_approvals").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "PENDING"),
     supabase.from("aio_employees").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("is_active", true),
     supabase.from("aio_performance_reviews").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("week_start", weekStart).eq("status", "completed"),
+    // 테이블이 없으면(마이그레이션 전) count 가 null → 배지 없음
+    supabase.from("aio_ceo_todos").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "open"),
   ]);
   // 이번 주(월요일 기준) 아직 면담을 마치지 않은 직원 수 — 테이블이 없으면(마이그레이션 전) 표시하지 않는다
   const pendingReviews = reviewsError ? 0 : Math.max(0, (activeEmployees ?? 0) - (reviewedThisWeek ?? 0));
@@ -34,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span className="text-xs text-muted-foreground">AI Office</span>
           </span>
         </Link>
-        <SidebarNav pendingApprovals={pendingApprovals ?? 0} pendingReviews={pendingReviews} reviewsOverdue={reviewsOverdue} />
+        <SidebarNav pendingApprovals={pendingApprovals ?? 0} pendingReviews={pendingReviews} reviewsOverdue={reviewsOverdue} openCeoTodos={openCeoTodos ?? 0} />
         <div className="mt-auto grid gap-2 border-t pt-4">
           <div className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
             <Badge variant={settings.work_mode === "FAST" ? "warning" : "success"}>{settings.work_mode} MODE</Badge>

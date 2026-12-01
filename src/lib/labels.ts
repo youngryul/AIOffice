@@ -9,6 +9,7 @@ import type {
   TrendCategory,
   WorkflowStage,
 } from "@/lib/types/domain";
+import type { CeoTodoPriority, CeoTodoStatus } from "@/lib/agents/prompts/ceo-todos";
 
 /** UI 표시용 라벨 (클라이언트/서버 공용) */
 
@@ -126,3 +127,16 @@ export function reviewProgress(review: { status: string; applied_at: string | nu
   if (review.status === "in_progress") return "in_progress";
   return review.applied_at ? "applied" : "completed";
 }
+
+/** CEO 할 일 — 상태 / 우선순위 */
+export const CEO_TODO_STATUS_META: Record<CeoTodoStatus, { label: string; variant: "warning" | "success" | "secondary" }> = {
+  open: { label: "할 일", variant: "warning" },
+  done: { label: "완료", variant: "success" },
+  dismissed: { label: "진행 안 함", variant: "secondary" },
+};
+
+export const CEO_TODO_PRIORITY_META: Record<CeoTodoPriority, { label: string; variant: "danger" | "outline" | "secondary" }> = {
+  high: { label: "급함", variant: "danger" },
+  normal: { label: "보통", variant: "outline" },
+  low: { label: "여유", variant: "secondary" },
+};

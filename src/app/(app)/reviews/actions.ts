@@ -7,6 +7,7 @@ import { requireCompany } from "@/lib/services/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildReviewSnapshot, generateEmployeeTurn, parseStringList, summarizeReview, type ReviewMessageRow } from "@/lib/services/reviews";
 import { recomputeEmployeePerformance } from "@/lib/services/performance";
+import { loadOpenCeoTodos, recordReviewCeoRequests } from "@/lib/services/ceo-todos";
 import { composeGrowthFocus } from "@/lib/agents/prompts/review";
 import { errorMessage } from "@/lib/ai/errors";
 import { dateInTz, weekStartInTz } from "@/lib/time";
@@ -16,6 +17,8 @@ import type { Position } from "@/lib/types/domain";
 export interface ReviewActionState {
   error?: string;
   ok?: boolean;
+  /** 면담 마무리 시 CEO 할 일로 기록된 요청 수 */
+  ceoTodos?: number;
 }
 
 const Id = z.string().uuid();
@@ -122,8 +125,10 @@ export async function concludeReview(reviewId: string): Promise<ReviewActionStat
   const { data: messages } = await db.from("aio_review_messages").select("sender, content").eq("review_id", review.id).eq("company_id", companyId).order("created_at");
   if (!(messages ?? []).some((m) => m.sender === "ceo")) return { error: "면담 대화를 먼저 나눠 주세요." };
 
+  let ceoTodos = 0;
   try {
-    const s = await summarizeReview(db, { companyId, review, messages: messages ?? [] });
+    const openTodos = await loadOpenCeoTodos(db, companyId);
+    const s = await summarizeReview(db, { companyId, review, messages: messages ?? [], openTodos });
     const { error } = await db
       .from("aio_performance_reviews")
       .update({
@@ -141,13 +146,22 @@ export async function concludeReview(reviewId: string): Promise<ReviewActionStat
       .eq("id", review.id)
       .eq("company_id", companyId);
     if (error) return { error: `면담 결과 저장 실패: ${error.message}` };
+
+    // 직원이 CEO 에게 요청한 일 → CEO 할 일 목록. 실패해도 면담 정리 자체는 유지한다
+    if (s.ceo_requests.length) {
+      try {
+        ceoTodos = await recordReviewCeoRequests(db, { companyId, employeeId: review.employee_id, reviewId: review.id, requests: s.ceo_requests, openTodos });
+      } catch (err) {
+        console.error("[review] ceo todo record failed", errorMessage(err));
+      }
+    }
   } catch (err) {
     return { error: `면담 정리에 실패했습니다: ${errorMessage(err)}` };
   }
   revalidatePath(`/reviews/${review.id}`);
   revalidatePath("/reviews");
   revalidatePath("/", "layout");
-  return { ok: true };
+  return { ok: true, ceoTodos };
 }
 
 const ApplySchema = z.object({

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CEO_TODO_PRIORITIES } from "./prompts/ceo-todos";
 
 /**
  * AI 직원 출력 스키마 (OpenAI Structured Output).
@@ -295,5 +296,15 @@ export const PerformanceReviewSummarySchema = z.object({
     .describe("다음 주 이 직원의 모든 업무 지시에 덧붙일 개선 지침. 명령형 3~5줄, 줄바꿈으로 구분. 면담에서 합의한 내용만"),
   employee_commitment: z.string().describe("직원 본인의 1인칭 다짐 한두 문장"),
   suggested_rating: z.number().describe("CEO 평가 제안. 1~5 정수"),
+  ceo_requests: z
+    .array(
+      z.object({
+        title: z.string().describe("CEO 가 직접 할 일 한 줄. '~하기' 형태로 구체적으로 (예: 'Tavily API 키 등록하기')"),
+        detail: z.string().describe("직원이 왜 요청했는지, 해결되면 무엇이 좋아지는지 1~2문장. 대화에 나온 구체적 내용 포함"),
+        priority: z.enum(CEO_TODO_PRIORITIES).describe("high=업무가 막혀 있음, normal=있으면 크게 도움, low=여유 있을 때"),
+        existing_index: z.number().describe("'현재 CEO 할 일 목록'에 같은 일이 이미 있으면 그 번호(1부터). 새 일이면 0"),
+      }),
+    )
+    .describe("면담에서 직원이 CEO 에게 직접 해 달라고 요청한 일 0~3개 (권한·예산·결정·자료 제공·외부 연락 등). 직원 스스로 할 수 있는 일은 제외. 없으면 빈 배열"),
 });
 export type PerformanceReviewSummary = z.infer<typeof PerformanceReviewSummarySchema>;

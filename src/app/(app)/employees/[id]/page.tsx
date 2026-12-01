@@ -28,12 +28,22 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
   if (!e) notFound();
 
   const dayStart = startOfDayInTz(new Date(), settings.timezone).toISOString();
-  const [{ data: tasks }, { data: perf }, { data: usageToday }, { data: usageMonth }] = await Promise.all([
+  const [{ data: tasks }, { data: perf }, { data: usageToday }, { data: usageMonth }, { data: ceoMessages }, { data: ceoRequests }] = await Promise.all([
     supabase.from("aio_tasks").select("id, title, status, updated_at, last_error").eq("company_id", companyId).eq("assigned_employee", id).order("updated_at", { ascending: false }).limit(15),
     supabase.from("aio_employee_performance").select("*").eq("company_id", companyId).eq("employee_id", id).order("period_date", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("aio_ai_usage").select("input_tokens, output_tokens, estimated_cost").eq("company_id", companyId).eq("employee_id", id).gte("created_at", dayStart),
     supabase.from("aio_ai_usage").select("estimated_cost").eq("company_id", companyId).eq("employee_id", id).gte("created_at", daysAgoIso(30)),
+    // CEO 할 일 테이블이 없으면(마이그레이션 전) data 가 null → 섹션을 비워 둔다
+    supabase.from("aio_employee_messages").select("id, kind, content, read_at, created_at").eq("company_id", companyId).eq("employee_id", id).order("created_at", { ascending: false }).limit(10),
+    supabase
+      .from("aio_ceo_todo_requests")
+      .select("id, todos:aio_ceo_todos(id, title, status)")
+      .eq("company_id", companyId)
+      .eq("employee_id", id)
+      .order("created_at", { ascending: false })
+      .limit(20),
   ]);
+  const openRequests = (ceoRequests ?? []).map((r) => r.todos).filter((t): t is NonNullable<typeof t> => t?.status === "open");
 
   const role = ROLE_CATALOG[e.role as RoleKey];
   const position = e.position as Position;
@@ -198,6 +208,46 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
           </>
         ) : (
           <p className="text-sm text-muted-foreground">아직 면담에서 합의한 성장 지침이 없습니다.</p>
+        )}
+      </section>
+
+      <section className="grid gap-3 rounded-xl border bg-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">📨 CEO 메시지 · 요청한 일</h2>
+          <Link href="/ceo-todos" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
+            CEO 할 일 보기 →
+          </Link>
+        </div>
+        {openRequests.length ? (
+          <div className="grid gap-1.5">
+            <p className="text-xs font-semibold text-muted-foreground">CEO 에게 요청해 둔 일 {openRequests.length}건</p>
+            <ul className="flex flex-wrap gap-1.5">
+              {openRequests.map((t) => (
+                <li key={t.id}>
+                  <Link href={`/ceo-todos#${t.id}`} className="inline-flex rounded-full border px-2.5 py-0.5 text-xs hover:bg-accent">
+                    ⏳ {t.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {ceoMessages?.length ? (
+          <ul className="grid gap-2">
+            {ceoMessages.map((m) => (
+              <li key={m.id} className="grid gap-1 rounded-lg bg-muted/60 p-3">
+                <p className="text-sm whitespace-pre-line">{m.content}</p>
+                <p className="text-xs text-muted-foreground">
+                  {formatDateTime(m.created_at)} ·{" "}
+                  {m.read_at ? `✓ 읽음 (${formatDateTime(m.read_at)}) — 업무에 반영 중` : "아직 안 읽음 — 다음 업무 때 전달돼요"}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {e.name} 님에게 보낸 메시지가 없습니다. 면담에서 요청받은 CEO 할 일을 처리하면 이곳으로 메시지가 전달됩니다.
+          </p>
         )}
       </section>
 

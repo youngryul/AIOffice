@@ -11,6 +11,7 @@ import {
 } from "@/lib/agents/schemas";
 import { reviewSummaryPrompt, reviewTurnPrompt, type ReviewMetrics, type ReviewSnapshot, type ReviewTranscriptMessage } from "@/lib/agents/prompts/review";
 import { clamp } from "@/lib/agents/scoring";
+import { ceoRequestsForSnapshot, type OpenCeoTodo } from "@/lib/services/ceo-todos";
 import { getCompanyContext } from "@/lib/tools/companyContext";
 import { dateInTz } from "@/lib/time";
 import type { Position } from "@/lib/types/domain";
@@ -63,7 +64,7 @@ export async function buildReviewSnapshot(
   const from = new Date(to.getTime() - 7 * 86_400_000);
   const since = from.toISOString();
 
-  const [tasks, results, approvals, trends, opps, contents, perf, usage, lastReview] = await Promise.all([
+  const [tasks, results, approvals, trends, opps, contents, perf, usage, lastReview, ceoRequests] = await Promise.all([
     db.from("aio_tasks").select("title, status, last_error, updated_at").eq("company_id", companyId).eq("assigned_employee", employeeId).gte("created_at", since).order("updated_at", { ascending: false }).limit(50),
     db.from("aio_task_results").select("review_status, review_notes").eq("company_id", companyId).eq("employee_id", employeeId).gte("created_at", since),
     db.from("aio_approvals").select("title, status, decision_note, decided_at").eq("company_id", companyId).eq("employee_id", employeeId).gte("created_at", since).order("created_at", { ascending: false }).limit(20),
@@ -82,6 +83,7 @@ export async function buildReviewSnapshot(
       .order("week_start", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    ceoRequestsForSnapshot(db, companyId, employeeId),
   ]);
 
   const taskRows = tasks.data ?? [];
@@ -134,6 +136,7 @@ export async function buildReviewSnapshot(
           actionItems: parseStringList(lastReview.data.action_items),
         }
       : null,
+    ceoRequests,
   };
 }
 
@@ -178,10 +181,15 @@ export async function generateEmployeeTurn(
   return data;
 }
 
-/** 면담 결과 정리 (잘한 점 / 보완점 / 다음 주 실행 항목 / 개선 지침) */
+/** 면담 결과 정리 (잘한 점 / 보완점 / 다음 주 실행 항목 / 개선 지침 / CEO 에게 요청한 일) */
 export async function summarizeReview(
   db: AdminSupabase,
-  params: { companyId: string; review: Pick<ReviewRow, "employee_id" | "snapshot">; messages: Pick<ReviewMessageRow, "sender" | "content">[] },
+  params: {
+    companyId: string;
+    review: Pick<ReviewRow, "employee_id" | "snapshot">;
+    messages: Pick<ReviewMessageRow, "sender" | "content">[];
+    openTodos: OpenCeoTodo[];
+  },
 ): Promise<PerformanceReviewSummary> {
   const snapshot = parseSnapshot(params.review.snapshot);
   if (!snapshot) throw new Error("면담 성과 데이터가 없습니다.");
@@ -190,7 +198,7 @@ export async function summarizeReview(
     purpose: "weekly_review_summary",
     schema: PerformanceReviewSummarySchema,
     schemaName: "weekly_review_summary",
-    taskPrompt: reviewSummaryPrompt({ employeeName: agent.name, snapshot, messages: toTranscript(params.messages) }),
+    taskPrompt: reviewSummaryPrompt({ employeeName: agent.name, snapshot, messages: toTranscript(params.messages), openTodos: params.openTodos }),
     include: ["company"],
   });
   const list = (xs: string[], max: number) => xs.map((x) => x.trim()).filter(Boolean).slice(0, max);
@@ -203,5 +211,6 @@ export async function summarizeReview(
     coaching_note: output.coaching_note.trim().slice(0, 1500),
     employee_commitment: output.employee_commitment.trim(),
     suggested_rating: clamp(output.suggested_rating, 1, 5),
+    ceo_requests: output.ceo_requests.filter((r) => r.title.trim()).slice(0, 3),
   };
 }

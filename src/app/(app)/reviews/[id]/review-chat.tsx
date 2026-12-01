@@ -64,7 +64,12 @@ export function ReviewChat({ reviewId, employee, initialMessages, open, quickPro
     startConclude(async () => {
       const res = await concludeReview(reviewId);
       if (res.error) toast.error(res.error);
-      else toast.success("면담 내용을 정리했어요. 아래에서 성장 계획을 확인하고 반영하세요.");
+      else
+        toast.success(
+          res.ceoTodos
+            ? `면담 내용을 정리했어요. ${employee.name} 님의 요청 ${res.ceoTodos}건을 CEO 할 일에 추가했어요.`
+            : "면담 내용을 정리했어요. 아래에서 성장 계획을 확인하고 반영하세요.",
+        );
     });
   }
 

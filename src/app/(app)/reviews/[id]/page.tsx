@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeftIcon, CheckCircle2Icon, ListChecksIcon, SparklesIcon, TriangleAlertIcon } from "lucide-react";
+import { ArrowLeftIcon, CheckCircle2Icon, ClipboardListIcon, ListChecksIcon, SparklesIcon, TriangleAlertIcon } from "lucide-react";
 import { CritterAvatar } from "@/components/app/critter";
 import { Badge } from "@/components/ui/badge";
 import { ScoreBar } from "@/components/ui/misc";
 import { ROLE_CATALOG } from "@/lib/agents/roles";
 import { METRIC_LABELS, metricDelta, type ReviewMetrics, type ReviewSnapshot } from "@/lib/agents/prompts/review";
-import { REVIEW_PROGRESS_META, reviewProgress } from "@/lib/labels";
+import { CEO_TODO_STATUS_META, REVIEW_PROGRESS_META, reviewProgress } from "@/lib/labels";
+import type { CeoTodoStatus } from "@/lib/agents/prompts/ceo-todos";
 import { requireCompany } from "@/lib/services/session";
 import { parseSnapshot, parseStringList } from "@/lib/services/reviews";
 import type { RoleKey } from "@/lib/types/domain";
@@ -136,12 +137,17 @@ export default async function ReviewRoomPage({ params }: { params: Promise<{ id:
     .eq("company_id", companyId)
     .maybeSingle();
   if (!review) notFound();
-  const { data: messages } = await supabase
-    .from("aio_review_messages")
-    .select("id, sender, content, emotion, created_at")
-    .eq("review_id", review.id)
-    .eq("company_id", companyId)
-    .order("created_at");
+  const [{ data: messages }, { data: ceoRequests }] = await Promise.all([
+    supabase.from("aio_review_messages").select("id, sender, content, emotion, created_at").eq("review_id", review.id).eq("company_id", companyId).order("created_at"),
+    // 테이블이 없으면(마이그레이션 전) data 가 null → 표시하지 않는다
+    supabase
+      .from("aio_ceo_todo_requests")
+      .select("id, todos:aio_ceo_todos(id, title, status, resolution_note)")
+      .eq("review_id", review.id)
+      .eq("company_id", companyId)
+      .order("created_at"),
+  ]);
+  const requestedTodos = (ceoRequests ?? []).map((r) => r.todos).filter((t): t is NonNullable<typeof t> => Boolean(t));
 
   const emp = review.employees as { id: string; name: string; role: string; avatar: string; position: string; is_active: boolean } | null;
   const employee = { name: emp?.name ?? "퇴사한 직원", role: emp?.role ?? "", avatar: emp?.avatar ?? "🤖" };
@@ -224,6 +230,30 @@ export default async function ReviewRoomPage({ params }: { params: Promise<{ id:
                   </ul>
                 </div>
               </div>
+
+              {requestedTodos.length ? (
+                <div className="grid gap-2 rounded-xl border-2 border-dashed p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+                      <ClipboardListIcon className="size-4 text-primary" /> {employee.name} 님이 CEO 에게 요청한 일
+                    </h3>
+                    <Link href="/ceo-todos" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
+                      CEO 할 일 보기 →
+                    </Link>
+                  </div>
+                  <ul className="grid gap-1.5 text-sm">
+                    {requestedTodos.map((t) => (
+                      <li key={t.id} className="flex items-start justify-between gap-2">
+                        <span className={t.status === "open" ? undefined : "text-muted-foreground line-through"}>{t.title}</span>
+                        <Badge variant={CEO_TODO_STATUS_META[t.status as CeoTodoStatus]?.variant ?? "secondary"}>
+                          {CEO_TODO_STATUS_META[t.status as CeoTodoStatus]?.label ?? t.status}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-muted-foreground">처리하면 {employee.name} 님에게 메시지가 전달되고 다음 업무에 반영됩니다.</p>
+                </div>
+              ) : null}
 
               {review.employee_commitment ? (
                 <figure className="flex items-start gap-3 rounded-xl border bg-muted/40 p-3">

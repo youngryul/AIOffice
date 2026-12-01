@@ -12,6 +12,7 @@ import { formatTrends, recentTrends } from "@/lib/tools/trendSearch";
 import { activeProjects, formatProjects } from "@/lib/tools/projectContext";
 import { recentCompanyRecords } from "@/lib/tools/database";
 import { formatCompanyContext, type CompanyContext } from "@/lib/tools/companyContext";
+import { ceoMessagesForPrompt } from "@/lib/services/ceo-todos";
 import type { Position, RoleKey, TrendCategory } from "@/lib/types/domain";
 import { POSITION_CONFIG, hasPermission, type Permission } from "./positions";
 import { buildInput, buildInstructions, type ContextSections } from "./prompts/base";
@@ -92,6 +93,12 @@ export class AgentEmployee {
     const jobs: Promise<void>[] = [];
 
     if (want("company") && canUse(this.tools, "companyContext")) ctx.company = formatCompanyContext(this.company);
+    // CEO 메시지는 include · Tool 권한과 무관하게 모든 업무에 들어간다 (최대 5줄, 처음 들어간 시각 = 읽음)
+    jobs.push(
+      ceoMessagesForPrompt(this.db, this.company.id, this.id).then((m) => {
+        ctx.ceoMessages = m;
+      }),
+    );
     if (canUse(this.tools, "memory")) {
       if (want("ceoPreferences"))
         jobs.push(
