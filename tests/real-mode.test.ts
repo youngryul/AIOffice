@@ -19,6 +19,12 @@ describe("REAL MODE 시간표 (planRealTick)", () => {
     expect(planRealTick({ ...base, nowHHMM: "13:20", running: "build_design" })).toEqual({ kind: "run_stage", stage: "build_design" });
   });
 
+  it("runs overtime at the end time, after the CEO report", () => {
+    expect(stageStartTime("overtime", DEFAULT_SCHEDULE)).toBe(DEFAULT_SCHEDULE.end);
+    expect(isStageDue("overtime", DEFAULT_SCHEDULE, DEFAULT_SCHEDULE.ceo_report)).toBe(DEFAULT_SCHEDULE.ceo_report >= DEFAULT_SCHEDULE.end);
+    expect(planRealTick({ ...base, nowHHMM: DEFAULT_SCHEDULE.end, running: "overtime" })).toEqual({ kind: "run_stage", stage: "overtime" });
+  });
+
   it("finishes a running day even after hours or on a day off", () => {
     expect(planRealTick({ ...base, nowHHMM: "18:00", running: "executive_summary" })).toEqual({ kind: "run_stage", stage: "executive_summary" });
     expect(planRealTick({ ...base, nowHHMM: "18:00", isWorkday: false, running: "executive_summary" })).toEqual({ kind: "run_stage", stage: "executive_summary" });

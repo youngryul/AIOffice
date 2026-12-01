@@ -15,6 +15,7 @@ import { contentStage } from "./stages/content";
 import { buildDesignStage } from "./stages/buildDesign";
 import { executiveMeetingStage } from "./stages/executiveMeeting";
 import { executiveSummaryStage } from "./stages/executiveSummary";
+import { overtimeStage } from "./stages/overtime";
 
 type ActiveStage = Exclude<WorkflowStage, "done">;
 
@@ -32,6 +33,7 @@ const STAGE_HANDLERS: Record<ActiveStage, (ctx: WorkflowContext) => Promise<void
   build_design: buildDesignStage,
   executive_meeting: executiveMeetingStage,
   executive_summary: executiveSummaryStage,
+  overtime: overtimeStage,
 };
 
 // REAL MODE 단계별 실행 시각은 @/lib/schedule 의 STAGE_SCHEDULE_KEY (화면 · API · cron 이 같은 규칙을 쓴다)

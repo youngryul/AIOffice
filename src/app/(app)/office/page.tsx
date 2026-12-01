@@ -49,7 +49,7 @@ export default async function OfficePage() {
               ["manager_review", "매니저 검토"],
               ["executive_meeting", "임원 회의"],
               ["ceo_report", "CEO 보고"],
-              ["end", "퇴근"],
+              ["end", "퇴근 · 야근"],
             ] as const
           ).map(([key, label]) => (
             <li key={key} className="flex gap-2 rounded-lg bg-muted/50 px-3 py-1.5">

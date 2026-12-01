@@ -390,3 +390,21 @@ export const ChatConclusionSchema = z.object({
     .describe("참여자별 할 일 0~4개"),
 });
 export type ChatConclusion = z.infer<typeof ChatConclusionSchema>;
+
+/** 야근 — 퇴근 시간에 남은 일을 보고 야근할지 스스로 판단 */
+export const OvertimeDecisionSchema = z.object({
+  stay_late: z.boolean().describe("남은 일 중 오늘 꼭 끝내야 할 것이 있으면 true (야근). 내일 해도 되면 false (정시 퇴근)"),
+  item_indexes: z.array(z.number()).describe("야근해서 할 남은 일 번호 (남은 일 목록의 번호, 급한 순서로 최대 2개). stay_late 가 false 면 빈 배열"),
+  reason: z.string().describe("야근하는 이유 또는 정시 퇴근하는 이유 한 문장 (CEO 에게 보이는 말)"),
+});
+export type OvertimeDecision = z.infer<typeof OvertimeDecisionSchema>;
+
+/** 야근 — 남은 일 하나를 처리한 결과 */
+export const OvertimeWorkSchema = z.object({
+  result_title: z.string().describe("결과물 제목"),
+  summary: z.string().describe("무엇을 했는지 1~2문장"),
+  result: z.string().describe("실제 결과물 본문 (CEO 가 바로 읽을 수 있게, 마크다운 가능). 없는 사실 · 숫자는 지어내지 않는다"),
+  completed: z.boolean().describe("이 일을 끝냈으면 true. 자료 · 권한이 부족해 다 못 했으면 false"),
+  remaining: z.string().describe("다 못 했다면 내일 이어서 할 것 한 문장. 끝냈으면 빈 문자열"),
+});
+export type OvertimeWork = z.infer<typeof OvertimeWorkSchema>;

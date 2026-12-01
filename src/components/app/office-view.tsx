@@ -51,6 +51,7 @@ const ANIMATION: Record<EmployeeStatus, string> = {
   meeting: "animate-blink",
   approving: "animate-bob",
   break: "",
+  overtime: "animate-typing",
   offline: "grayscale opacity-50",
 };
 

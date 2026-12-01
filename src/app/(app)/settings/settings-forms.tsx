@@ -69,7 +69,7 @@ const SCHEDULE_LABELS: [keyof WorkSchedule, string][] = [
   ["manager_review", "매니저 검토"],
   ["executive_meeting", "임원 회의"],
   ["ceo_report", "CEO 보고"],
-  ["end", "퇴근"],
+  ["end", "퇴근 (남은 일 있으면 야근)"],
 ];
 const DAYS = ["일", "월", "화", "수", "목", "금", "토"];
 

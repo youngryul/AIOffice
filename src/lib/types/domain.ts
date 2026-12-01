@@ -25,7 +25,7 @@ export const ROLES = [
 ] as const;
 export type RoleKey = (typeof ROLES)[number];
 
-export const EMPLOYEE_STATUSES = ["working", "researching", "writing", "meeting", "approving", "break", "offline"] as const;
+export const EMPLOYEE_STATUSES = ["working", "researching", "writing", "meeting", "approving", "break", "overtime", "offline"] as const;
 export type EmployeeStatus = (typeof EMPLOYEE_STATUSES)[number];
 
 export const TASK_STATUSES = ["TODO", "WORKING", "REVIEW", "MEETING", "APPROVAL", "APPROVED", "REJECTED", "DONE", "FAILED"] as const;
@@ -77,6 +77,7 @@ export const WORKFLOW_STAGES = [
   "build_design",
   "executive_meeting",
   "executive_summary",
+  "overtime",
   "done",
 ] as const;
 export type WorkflowStage = (typeof WORKFLOW_STAGES)[number];

@@ -20,6 +20,7 @@ export const EMPLOYEE_STATUS_META: Record<EmployeeStatus, { emoji: string; label
   meeting: { emoji: "💬", label: "회의중", tone: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
   approving: { emoji: "📨", label: "결재중", tone: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300" },
   break: { emoji: "☕", label: "휴식", tone: "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300" },
+  overtime: { emoji: "🌙", label: "야근중", tone: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300" },
   offline: { emoji: "⚪", label: "퇴근", tone: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400" },
 };
 
@@ -86,6 +87,7 @@ export const STAGE_LABELS: Record<WorkflowStage, string> = {
   build_design: "개발 · 디자인 · 전문 직무",
   executive_meeting: "임원 회의",
   executive_summary: "CEO 보고",
+  overtime: "야근",
   done: "퇴근",
 };
 

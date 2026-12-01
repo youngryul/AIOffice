@@ -27,6 +27,8 @@ export const STAGE_SCHEDULE_KEY: Record<ActiveStage, keyof WorkSchedule> = {
   build_design: "content",
   executive_meeting: "executive_meeting",
   executive_summary: "ceo_report",
+  // 퇴근 시간에 남은 일이 있는 직원만 야근
+  overtime: "end",
 };
 
 /** REAL MODE: 이 단계를 실행할 시각 (HH:MM) */

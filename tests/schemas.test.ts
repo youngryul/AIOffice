@@ -14,6 +14,8 @@ import {
   ChatConclusionSchema,
   ChatRoomProposalSchema,
   ChatTurnSchema,
+  OvertimeDecisionSchema,
+  OvertimeWorkSchema,
   ReviewOutputSchema,
   WorkOutputSchema,
 } from "@/lib/agents/schemas";
@@ -57,6 +59,8 @@ const SCHEMAS = {
   team_chat_proposal: ChatRoomProposalSchema,
   team_chat_turn: ChatTurnSchema,
   team_chat_conclusion: ChatConclusionSchema,
+  overtime_decision: OvertimeDecisionSchema,
+  overtime_work: OvertimeWorkSchema,
 };
 
 describe("Structured Output schemas", () => {

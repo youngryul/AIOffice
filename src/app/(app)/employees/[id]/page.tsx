@@ -20,6 +20,7 @@ import { daysAgoIso, startOfDayInTz } from "@/lib/time";
 import { fireEmployee, promoteEmployee } from "../actions";
 import { EmployeeSettingsForm, RatingForm } from "./settings-form";
 import { CustomRoleForm } from "./custom-role-form";
+import { parseOvertime } from "@/lib/agents/prompts/overtime";
 
 export const metadata: Metadata = { title: "직원 상세" };
 
@@ -65,6 +66,15 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
           .order("created_at", { ascending: false })
           .limit(5)
       : { data: [] };
+  // 최근 야근 기록 (마이그레이션 전이면 stage = 'overtime' 행이 없어 빈 목록)
+  const { data: overtimes } = await supabase
+    .from("aio_task_results")
+    .select("id, output, created_at")
+    .eq("company_id", companyId)
+    .eq("employee_id", id)
+    .eq("stage", "overtime")
+    .order("created_at", { ascending: false })
+    .limit(5);
   const meta = EMPLOYEE_STATUS_META[e.status as EmployeeStatus];
   const tokensToday = (usageToday ?? []).reduce((s, u) => s + u.input_tokens + u.output_tokens, 0);
   const costToday = (usageToday ?? []).reduce((s, u) => s + Number(u.estimated_cost), 0);
@@ -192,6 +202,36 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
               <p className="text-sm text-muted-foreground">아직 결과물이 없어요. 다음 업무일(개발 · 디자인 · 전문 직무 단계)에 첫 결과물을 만들어요.</p>
             )}
           </div>
+        </section>
+      ) : null}
+
+      {overtimes?.length ? (
+        <section className="grid gap-3 rounded-xl border bg-card p-5" aria-label="야근 기록">
+          <div>
+            <h2 className="font-semibold">🌙 최근 야근 기록</h2>
+            <p className="text-xs text-muted-foreground">퇴근 시간에 남은 일이 있으면 직원이 스스로 판단해 야근해요. 다 못 한 일은 다음 날 아침 회의로 넘어가요.</p>
+          </div>
+          <ul className="grid gap-2">
+            {overtimes.map((o) => {
+              const out = parseOvertime(o.output);
+              if (!out) return null;
+              return (
+                <li key={o.id}>
+                  <details className="group rounded-lg bg-muted/60 p-3">
+                    <summary className="cursor-pointer text-sm font-medium">
+                      {out.completed ? "✅" : "⏳"} {out.result_title} <span className="text-xs font-normal text-muted-foreground">· {formatDateTime(o.created_at)}</span>
+                    </summary>
+                    <div className="mt-2 grid gap-2 text-sm">
+                      {out.reason ? <p className="text-muted-foreground">야근한 이유: {out.reason}</p> : null}
+                      <p className="text-muted-foreground">{out.summary}</p>
+                      <p className="rounded-md bg-card p-3 whitespace-pre-wrap">{out.result}</p>
+                      {!out.completed && out.remaining ? <p className="rounded-md bg-amber-100 p-2 text-amber-900">⏳ 내일 이어서: {out.remaining}</p> : null}
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       ) : null}
 

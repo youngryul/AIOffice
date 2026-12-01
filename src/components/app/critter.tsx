@@ -22,6 +22,7 @@ const MOOD_BY_STATUS: Record<EmployeeStatus, Mood> = {
   meeting: "talk",
   approving: "sweat",
   break: "happy",
+  overtime: "sweat",
   offline: "sleep",
 };
 
