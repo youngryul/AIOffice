@@ -6,13 +6,13 @@ import { SubmitButton } from "@/components/app/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader, ScoreBar, ScorePill } from "@/components/ui/misc";
-import { ROLE_CATALOG } from "@/lib/agents/roles";
+import { roleTitleOf } from "@/lib/agents/custom-role";
 import { POSITION_CONFIG } from "@/lib/agents/positions";
 import { REVIEW_PROGRESS_META, reviewProgress } from "@/lib/labels";
 import { requireCompany } from "@/lib/services/session";
 import { isMissingTableError } from "@/lib/services/reviews";
 import { addDays, isMondayInTz, weekStartInTz } from "@/lib/time";
-import type { EmployeeStatus, Position, RoleKey } from "@/lib/types/domain";
+import type { EmployeeStatus, Position } from "@/lib/types/domain";
 import { formatDate } from "@/lib/utils";
 import { startReview } from "./actions";
 
@@ -38,7 +38,7 @@ export default async function ReviewsPage() {
   const [{ data: employees }, thisWeek, { data: history }] = await Promise.all([
     supabase
       .from("aio_employees")
-      .select("id, name, role, avatar, position, status, performance_score")
+      .select("*")
       .eq("company_id", companyId)
       .eq("is_active", true)
       .order("level", { ascending: false }),
@@ -120,7 +120,6 @@ export default async function ReviewsPage() {
             const review = byEmployee.get(e.id);
             const progress = reviewProgress(review);
             const meta = REVIEW_PROGRESS_META[progress];
-            const role = ROLE_CATALOG[e.role as RoleKey];
             const goal = lastGoal.get(e.id);
             return (
               <article key={e.id} className="flex flex-col gap-3 rounded-2xl border-2 bg-card p-4">
@@ -131,7 +130,7 @@ export default async function ReviewsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{e.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {role?.title ?? e.role} · {POSITION_CONFIG[e.position as Position]?.label}
+                      {roleTitleOf(e)} · {POSITION_CONFIG[e.position as Position]?.label}
                     </p>
                   </div>
                   <ScorePill value={Math.round(Number(e.performance_score))} />

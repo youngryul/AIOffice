@@ -6,7 +6,7 @@
 export const POSITIONS = ["intern", "associate", "senior", "manager", "director", "executive"] as const;
 export type Position = (typeof POSITIONS)[number];
 
-export const DEPARTMENTS = ["executive", "research", "strategy", "content", "quality", "engineering", "design"] as const;
+export const DEPARTMENTS = ["executive", "research", "strategy", "content", "quality", "engineering", "design", "operations"] as const;
 export type Department = (typeof DEPARTMENTS)[number];
 
 export const ROLES = [
@@ -20,6 +20,8 @@ export const ROLES = [
   "fact_checker",
   "developer",
   "designer",
+  /** CEO 가 직접 만든 직무 — 정의는 aio_employees.custom_role */
+  "custom",
 ] as const;
 export type RoleKey = (typeof ROLES)[number];
 

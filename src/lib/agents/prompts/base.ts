@@ -1,5 +1,6 @@
 import { POSITION_CONFIG } from "@/lib/agents/positions";
 import { ROLE_CATALOG } from "@/lib/agents/roles";
+import { customRolePrompt, parseCustomRole } from "@/lib/agents/custom-role";
 import type { Position, RoleKey } from "@/lib/types/domain";
 import { ROLE_PROMPTS } from "./roles";
 import { SAFETY_RULES } from "./safety";
@@ -14,6 +15,15 @@ export interface PromptEmployee {
   system_prompt: string | null;
   /** 주간 성과 면담에서 CEO 와 합의한 개선 지침 */
   growth_focus?: string | null;
+  /** role = 'custom' 일 때 CEO 가 정의한 직무 (aio_employees.custom_role) */
+  custom_role?: unknown;
+}
+
+/** [역할] 블록 — 직접 만든 직무면 CEO 의 직무 정의 + 공통 규칙 */
+function roleBlock(employee: PromptEmployee): string {
+  const custom = employee.role === "custom" ? parseCustomRole(employee.custom_role) : null;
+  if (custom) return `[역할] ${custom.title}\n${customRolePrompt(custom)}\n${ROLE_PROMPTS.custom.trim()}`;
+  return `[역할] ${ROLE_CATALOG[employee.role].title}\n${ROLE_PROMPTS[employee.role].trim()}`;
 }
 
 /** 그날그날 바뀌는 지시 (직원 행이 아니라 회사 단위) */
@@ -26,14 +36,13 @@ export interface DailyInstructions {
  * System Instructions = 공통 규칙 + Role Prompt + 직급/권한 + 성격 + 면담 지침 + 오늘의 CEO 지시 + CEO 가 설정한 추가 지시.
  */
 export function buildInstructions(employee: PromptEmployee, today: string, daily: DailyInstructions = {}): string {
-  const role = ROLE_CATALOG[employee.role];
   const position = POSITION_CONFIG[employee.position];
   return [
     `너는 "AI Office" 라는 회사에서 일하는 AI 직원 ${employee.name} 이다. 오늘 날짜는 ${today} 이다.`,
     "이 회사는 실제 회사처럼 조사 → 분석 → 검토 → 회의 → 보고 → CEO 결재 프로세스로 일한다.",
     "모든 답변은 한국어로 작성한다 (고유명사·제품명은 원문 표기).",
     SAFETY_RULES,
-    `[역할] ${role.title}\n${ROLE_PROMPTS[employee.role].trim()}`,
+    roleBlock(employee),
     `[직급] ${position.label} (Level ${position.level}) — 권한: ${position.permissions.join(", ")}`,
     employee.specialty.length ? `[전문 분야] ${employee.specialty.join(", ")}` : null,
     employee.interests.length ? `[CEO 가 지정한 관심 분야] ${employee.interests.join(", ")}` : null,

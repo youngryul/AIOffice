@@ -7,7 +7,9 @@ import { requireCompany } from "@/lib/services/session";
 import { buildEmployeeRow } from "@/lib/services/employees";
 import { POSITION_CONFIG, nextPosition } from "@/lib/agents/positions";
 import { dateInTz } from "@/lib/time";
-import { POSITIONS, ROLES, type Position } from "@/lib/types/domain";
+import { toJson } from "@/lib/supabase/json";
+import { CUSTOM_ROLE_DEPARTMENTS, CUSTOM_ROLE_EMOJIS, parseCustomRoleForm, type CustomRoleDef } from "@/lib/agents/custom-role";
+import { POSITIONS, ROLES, type Department, type Position } from "@/lib/types/domain";
 
 export interface ActionState {
   error?: string;
@@ -21,6 +23,27 @@ const list = (v: FormDataEntryValue | null) =>
     .filter(Boolean)
     .slice(0, 20);
 
+/** 새 역할 · 컬럼을 코드에만 추가하고 DB 마이그레이션을 아직 적용하지 않은 경우 (check 제약 위반 / 컬럼 없음) */
+function migrationHint(error: { code?: string } | null): string | null {
+  if (error?.code === "23514" || error?.code === "PGRST204") {
+    return "이 기능은 DB 업데이트가 필요해요. supabase/migrations 의 최신 마이그레이션을 적용한 뒤 다시 시도하세요.";
+  }
+  return null;
+}
+
+const CustomExtraSchema = z.object({
+  department: z.enum(CUSTOM_ROLE_DEPARTMENTS, { message: "부서를 선택하세요." }),
+  avatar: z.enum(CUSTOM_ROLE_EMOJIS).catch("🐻"),
+});
+
+function parseCustomHire(formData: FormData) {
+  const def = parseCustomRoleForm(formData);
+  if (!def.ok) return def;
+  const extra = CustomExtraSchema.safeParse({ department: formData.get("custom_department"), avatar: formData.get("custom_avatar") });
+  if (!extra.success) return { ok: false as const, error: extra.error.issues[0]?.message ?? "부서를 선택하세요." };
+  return { ok: true as const, custom: { def: def.def, ...extra.data } };
+}
+
 export async function hireEmployee(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase, companyId, userId } = await requireCompany();
   const parsed = z
@@ -28,10 +51,41 @@ export async function hireEmployee(_prev: ActionState, formData: FormData): Prom
     .safeParse({ role: formData.get("role"), name: formData.get("name") || undefined, position: formData.get("position") || undefined });
   if (!parsed.success) return { error: "역할을 선택하세요." };
 
-  const { error } = await supabase.from("aio_employees").insert(buildEmployeeRow({ companyId, userId, ...parsed.data }));
-  // 새 역할을 코드에만 추가하고 DB 마이그레이션을 아직 적용하지 않은 경우 (role/department check 제약)
-  if (error?.code === "23514") return { error: "이 역할은 DB 업데이트가 필요해요. supabase/migrations 의 최신 마이그레이션을 적용한 뒤 다시 채용하세요." };
+  let custom: { def: CustomRoleDef; department: Department; avatar: string } | undefined;
+  if (parsed.data.role === "custom") {
+    const c = parseCustomHire(formData);
+    if (!c.ok) return { error: c.error };
+    custom = c.custom;
+  }
+
+  const { error } = await supabase.from("aio_employees").insert(buildEmployeeRow({ companyId, userId, ...parsed.data, custom }));
+  const hint = migrationHint(error);
+  if (hint) return { error: hint };
   if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** 직접 만든 직무의 정의(직무명 · 하는 일 · 결과물 · 웹 검색) · 부서 · 아바타 수정 — 다음 업무부터 적용 */
+export async function updateCustomRole(employeeId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase, companyId } = await requireCompany();
+  const c = parseCustomHire(formData);
+  if (!c.ok) return { error: c.error };
+  const { error } = await supabase
+    .from("aio_employees")
+    .update({
+      custom_role: toJson(c.custom.def),
+      department: c.custom.department,
+      avatar: c.custom.avatar,
+      specialty: c.custom.def.duties.slice(0, 6),
+    })
+    .eq("id", employeeId)
+    .eq("company_id", companyId)
+    .eq("role", "custom");
+  const hint = migrationHint(error);
+  if (hint) return { error: hint };
+  if (error) return { error: error.message };
+  revalidatePath(`/employees/${employeeId}`);
   revalidatePath("/", "layout");
   return { ok: true };
 }

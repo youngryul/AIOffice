@@ -1,7 +1,10 @@
 import "server-only";
-import { DesignOutputSchema, TechReviewOutputSchema } from "@/lib/agents/schemas";
+import { CustomWorkOutputSchema, DesignOutputSchema, TechReviewOutputSchema } from "@/lib/agents/schemas";
 import { designPrompt, techReviewPrompt, type DesignTarget } from "@/lib/agents/prompts/build";
 import { toStoredDesignGuide, toStoredTechReview } from "@/lib/agents/build-design";
+import { customWorkPrompt } from "@/lib/agents/prompts/custom";
+import { parseCustomRole } from "@/lib/agents/custom-role";
+import { recentTrends } from "@/lib/tools/trendSearch";
 import { score100 } from "@/lib/agents/scoring";
 import { toJson } from "@/lib/supabase/json";
 import type { AgentEmployee } from "../../agent";
@@ -14,16 +17,21 @@ const MAX_DESIGN_GUIDES = 3;
 
 /**
  * 개발 · 디자인 단계 (콘텐츠 기획 다음, 임원 회의 전).
- * 개발자와 디자이너는 서로의 결과를 쓰지 않으므로 동시에 일한다. 한 명이 실패해도 다른 한 명의 결과는 남는다.
+ * 개발자 · 디자이너 · 직접 만든 직무 직원은 서로의 결과를 쓰지 않으므로 동시에 일한다. 한 명이 실패해도 다른 사람의 결과는 남는다.
  */
 export async function buildDesignStage(ctx: WorkflowContext) {
   const developer = ctx.byRole("developer");
   const designer = ctx.byRole("designer");
-  if (!developer && !designer) {
-    ctx.log("개발자 · 디자이너가 없어 개발 · 디자인 검토를 건너뜁니다.");
+  const customs = ctx.allByRole("custom");
+  if (!developer && !designer && !customs.length) {
+    ctx.log("개발자 · 디자이너 · 직접 만든 직무 직원이 없어 이 단계를 건너뜁니다.");
     return;
   }
-  await Promise.all([developer ? techReview(ctx, developer) : null, designer ? designGuides(ctx, designer) : null]);
+  await Promise.all([
+    developer ? techReview(ctx, developer) : null,
+    designer ? designGuides(ctx, designer) : null,
+    ...customs.map((e) => customWork(ctx, e)),
+  ]);
 }
 
 /** 개발자: 오늘 나온 사업 기회 + CEO 가 '개발' 단계로 올렸지만 아직 검토 안 된 기회 → 기술 검토 */
@@ -181,5 +189,83 @@ async function designGuides(ctx: WorkflowContext, designer: AgentEmployee) {
     await failTask(ctx, task, err);
   } finally {
     await designer.setStatus("working", null);
+  }
+}
+
+/**
+ * 직접 만든 직무: CEO 가 정한 "매일 만들 결과물" 1건.
+ * 오늘 나온 사업 기회 · 콘텐츠 · 트렌드를 재료로 쓰고, 결과는 task_results(stage = 'custom')에 남는다.
+ */
+async function customWork(ctx: WorkflowContext, employee: AgentEmployee) {
+  const def = parseCustomRole(employee.row.custom_role);
+  if (!def) {
+    ctx.log(`✨ ${employee.name}: 직무 정의가 없어 오늘 업무를 건너뜁니다. 직원 화면에서 직무를 정의하세요.`);
+    return;
+  }
+
+  const task = await ensureTask(ctx, {
+    employeeId: employee.id,
+    taskType: "custom",
+    title: `${def.title} 정기 업무`,
+    description: def.deliverable,
+    department: employee.row.department,
+  });
+  await updateTask(ctx.db, ctx.company.id, task.id, { status: "WORKING", started_at: new Date().toISOString() });
+  await employee.setStatus("working", task.id);
+
+  try {
+    const [opps, contents, trends] = await Promise.all([
+      ctx.db
+        .from("aio_opportunities")
+        .select("title, problem, product_idea")
+        .eq("company_id", ctx.company.id)
+        .eq("run_id", ctx.run.id)
+        .order("opportunity_score", { ascending: false })
+        .limit(5),
+      ctx.db
+        .from("aio_content_ideas")
+        .select("title, platform, hook")
+        .eq("company_id", ctx.company.id)
+        .eq("run_id", ctx.run.id)
+        .order("total_score", { ascending: false })
+        .limit(5),
+      recentTrends(ctx.db, ctx.company.id, { days: 2, limit: 8 }),
+    ]);
+
+    const { output } = await employee.run({
+      purpose: "custom_work",
+      taskId: task.id,
+      schema: CustomWorkOutputSchema,
+      schemaName: "custom_work",
+      include: ["company", "ceoPreferences", "memory", "projects"],
+      // 웹 검색은 직무 정의에서 켰고 직급이 허용할 때만 실제로 쓰인다 (resolveEmployeeTools)
+      webSearchQueries: def.web_search ? [def.title, ...def.duties].slice(0, 3) : undefined,
+      taskPrompt: customWorkPrompt(def, {
+        task: { title: task.title, description: task.description },
+        opportunities: opps.data ?? [],
+        contents: contents.data ?? [],
+        trends: trends.map((t) => ({ title: t.name, summary: t.summary })),
+      }),
+    });
+    await employee.setStatus("writing", task.id);
+
+    const { error } = await ctx.db.from("aio_task_results").insert({
+      company_id: ctx.company.id,
+      task_id: task.id,
+      employee_id: employee.id,
+      stage: "custom",
+      output,
+      summary: output.summary,
+      confidence: score100(output.confidence),
+      review_status: "passed",
+      model: employee.model,
+    });
+    if (error) throw new Error(`결과물 저장 실패: ${error.message}`);
+    await updateTask(ctx.db, ctx.company.id, task.id, { status: "DONE", completed_at: new Date().toISOString() });
+    ctx.log(`${employee.row.avatar} ${employee.name} (${def.title}): ${output.deliverable_title}`);
+  } catch (err) {
+    await failTask(ctx, task, err);
+  } finally {
+    await employee.setStatus("working", null);
   }
 }

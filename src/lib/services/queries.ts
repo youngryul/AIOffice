@@ -1,9 +1,9 @@
 import "server-only";
 import type { ServerSupabase } from "@/lib/supabase/server";
 import { POSITION_CONFIG } from "@/lib/agents/positions";
-import { ROLE_CATALOG } from "@/lib/agents/roles";
+import { roleTitleOf } from "@/lib/agents/custom-role";
 import { startOfDayInTz } from "@/lib/time";
-import type { Department, EmployeeStatus, Position, RoleKey } from "@/lib/types/domain";
+import type { Department, EmployeeStatus, Position } from "@/lib/types/domain";
 import type { OfficeEmployee } from "@/components/app/office-view";
 import type { RunSnapshot } from "@/components/app/workday-runner";
 
@@ -46,7 +46,7 @@ export async function getOfficeEmployees(supabase: ServerSupabase, companyId: st
       name: e.name,
       avatar: e.avatar,
       role: e.role,
-      roleTitle: ROLE_CATALOG[e.role as RoleKey]?.title ?? e.role,
+      roleTitle: roleTitleOf(e),
       department: e.department as Department,
       positionLabel: POSITION_CONFIG[e.position as Position].label,
       status: e.status as EmployeeStatus,

@@ -1,12 +1,11 @@
 import "server-only";
 import type { AdminSupabase } from "@/lib/supabase/admin";
 import { AgentEmployee } from "@/lib/agents/agent";
-import { ROLE_CATALOG } from "@/lib/agents/roles";
+import { roleTitleOf } from "@/lib/agents/custom-role";
 import { CeoDirectiveAckSchema } from "@/lib/agents/schemas";
 import { directiveAckPrompt, type DirectiveTeamNote } from "@/lib/agents/prompts/directive";
 import { getCompanyContext } from "@/lib/tools/companyContext";
 import { errorMessage } from "@/lib/ai/errors";
-import type { RoleKey } from "@/lib/types/domain";
 
 const FALLBACK_REPLY = "알겠습니다, 대표님. 말씀하신 내용 그대로 전 직원에게 공유하고 오늘 업무 배정에 반영할게요.";
 
@@ -42,7 +41,7 @@ export async function acknowledgeDirective(
       taskPrompt: directiveAckPrompt({
         directive: params.directive,
         earlierToday: params.earlierToday,
-        employeesList: workers.map((e, i) => `[${i}] ${e.name} — ${ROLE_CATALOG[e.role as RoleKey]?.title ?? e.role}. 전문: ${e.specialty.slice(0, 5).join(", ")}`).join("\n"),
+        employeesList: workers.map((e, i) => `[${i}] ${e.name} — ${roleTitleOf(e)}. 전문: ${e.specialty.slice(0, 5).join(", ")}`).join("\n"),
       }),
     });
     const notes = new Map<string, string>();

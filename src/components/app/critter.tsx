@@ -232,7 +232,28 @@ export const CRITTERS: Record<RoleKey, CritterDef> = {
       </>
     ),
   },
+  // 🐻 직접 만든 직무 — 곰 귀모자 + 이름표 (직무마다 고른 이모지는 CritterAvatar 가 배지로 붙인다)
+  custom: {
+    species: "곰",
+    back: (
+      <>
+        <circle cx="27" cy="27" r="9" fill="#c9a27e" {...line} />
+        <circle cx="73" cy="27" r="9" fill="#c9a27e" {...line} />
+        <circle cx="27" cy="27" r="4" fill="#f1d8bf" />
+        <circle cx="73" cy="27" r="4" fill="#f1d8bf" />
+      </>
+    ),
+    pattern: <path d={HOOD_PATH} fill="#c9a27e" {...line} />,
+    front: (
+      <>
+        <rect x="39" y="73" width="22" height="11" rx="2.5" fill="#fff3c4" {...line} strokeWidth={1.7} />
+        <path d="M43.5 78.5 L56.5 78.5" {...line} strokeWidth={1.4} />
+      </>
+    ),
+  },
 };
+
+const BADGE_TEXT: Record<keyof typeof SIZE, string> = { xs: "text-[8px]", sm: "text-[11px]", md: "text-sm", lg: "text-lg", xl: "text-2xl" };
 
 /** emoji 아바타 → 역할 역매핑 (role 정보가 없는 조회 결과 대비) */
 const ROLE_BY_EMOJI = Object.fromEntries(Object.values(ROLE_CATALOG).map((r) => [r.avatar, r.key])) as Record<string, RoleKey>;
@@ -369,6 +390,17 @@ export function CritterAvatar({
         draggable={false}
         className={cn("shrink-0 object-contain", SIZE[size], status === "offline" && "grayscale", className)}
       />
+    );
+  }
+  // 직접 만든 직무는 모두 곰이라, CEO 가 고른 이모지를 배지로 붙여 구분한다
+  if (key === "custom" && avatar && avatar !== ROLE_CATALOG.custom.avatar) {
+    return (
+      <span className={cn("relative inline-flex shrink-0", SIZE[size], className)}>
+        <Critter role={key} status={status} className="size-full" />
+        <span className={cn("absolute -right-1 -bottom-1 rounded-full border border-black/10 bg-card px-[0.15em] leading-snug shadow-sm", BADGE_TEXT[size], status === "offline" && "grayscale")} aria-hidden>
+          {avatar}
+        </span>
+      </span>
     );
   }
   return <Critter role={key} status={status} className={cn("shrink-0", SIZE[size], className)} />;

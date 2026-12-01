@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
 import type { AdminSupabase } from "@/lib/supabase/admin";
 import type { Tables } from "@/lib/supabase/database.types";
 import { callStructured, type AgentCaller, type StructuredCallResult } from "@/lib/ai/structured";
-import { canUse, resolveTools } from "@/lib/tools";
+import { canUse, resolveEmployeeTools } from "@/lib/tools";
 import type { ToolName } from "@/lib/tools/types";
 import { getWebSearchProvider } from "@/lib/tools/webSearch";
 import { getRelevantMemory } from "@/lib/tools/memory";
@@ -60,7 +60,7 @@ export class AgentEmployee {
     private readonly runId: string | null,
     private readonly today: string,
   ) {
-    this.tools = resolveTools(row.role as RoleKey, row.position as Position);
+    this.tools = resolveEmployeeTools(row);
     this.model = modelFor(row);
   }
 
@@ -193,6 +193,7 @@ export class AgentEmployee {
           interests: this.row.interests,
           system_prompt: this.row.system_prompt,
           growth_focus: this.row.growth_focus,
+          custom_role: this.row.custom_role,
         },
         this.today,
         { ceoDirective },

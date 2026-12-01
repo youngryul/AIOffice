@@ -163,6 +163,22 @@ export const ROLE_CATALOG: Record<RoleKey, RoleDefinition> = {
     tools: ["companyContext", "memory", "projectContext", "trendSearch"],
     mvpDefault: false,
   },
+  // 직접 만든 직무의 공통 기본값. 실제 직무명 · 하는 일은 직원마다 aio_employees.custom_role 에 있다 (custom-role.ts)
+  custom: {
+    key: "custom",
+    title: "직접 만든 직무",
+    defaultName: "한도윤",
+    avatar: "🐻",
+    department: "operations",
+    defaultPosition: "associate",
+    description: "CEO 가 정의한 직무를 맡아 매일 정해진 결과물을 만든다",
+    duties: ["CEO 가 정의한 업무"],
+    specialty: [],
+    personality: "맡은 직무에 성실하고, 모르는 것은 모른다고 말한다.",
+    // 웹 검색은 직무 정의에서 켠 경우에만 추가된다 (resolveTools)
+    tools: ["companyContext", "memory", "projectContext", "trendSearch", "database"],
+    mvpDefault: false,
+  },
 };
 
 export const MVP_ROLES: RoleKey[] = (Object.values(ROLE_CATALOG) as RoleDefinition[])
@@ -179,4 +195,5 @@ export const DEPARTMENT_LABELS: Record<Department, string> = {
   quality: "품질팀",
   engineering: "개발팀",
   design: "디자인팀",
+  operations: "운영팀",
 };

@@ -5,13 +5,12 @@ import { ArrowLeftIcon, CheckCircle2Icon, ClipboardListIcon, ListChecksIcon, Spa
 import { CritterAvatar } from "@/components/app/critter";
 import { Badge } from "@/components/ui/badge";
 import { ScoreBar } from "@/components/ui/misc";
-import { ROLE_CATALOG } from "@/lib/agents/roles";
+import { roleTitleOf } from "@/lib/agents/custom-role";
 import { METRIC_LABELS, metricDelta, type ReviewMetrics, type ReviewSnapshot } from "@/lib/agents/prompts/review";
 import { CEO_TODO_STATUS_META, REVIEW_PROGRESS_META, reviewProgress } from "@/lib/labels";
 import type { CeoTodoStatus } from "@/lib/agents/prompts/ceo-todos";
 import { requireCompany } from "@/lib/services/session";
 import { parseSnapshot, parseStringList } from "@/lib/services/reviews";
-import type { RoleKey } from "@/lib/types/domain";
 import { cn, formatDate, formatDateTime, formatUsd } from "@/lib/utils";
 import { OutcomeForm } from "./outcome-form";
 import { ReviewChat } from "./review-chat";
@@ -132,7 +131,7 @@ export default async function ReviewRoomPage({ params }: { params: Promise<{ id:
   const { supabase, companyId } = await requireCompany();
   const { data: review } = await supabase
     .from("aio_performance_reviews")
-    .select("*, employees:aio_employees(id, name, role, avatar, position, is_active)")
+    .select("*, employees:aio_employees(*)")
     .eq("id", id)
     .eq("company_id", companyId)
     .maybeSingle();
@@ -173,7 +172,7 @@ export default async function ReviewRoomPage({ params }: { params: Promise<{ id:
           <h1 className="text-2xl">{employee.name} 님과의 1:1 성과 면담</h1>
           <p className="text-sm text-muted-foreground">
             {formatDate(`${review.week_start}T12:00:00Z`, { month: "long", day: "numeric", weekday: "short" })} 주간 ·{" "}
-            {ROLE_CATALOG[employee.role as RoleKey]?.title ?? employee.role} · {snapshot?.positionLabel ?? emp?.position}
+            {roleTitleOf(employee)} · {snapshot?.positionLabel ?? emp?.position}
           </p>
         </div>
         <Badge variant={REVIEW_PROGRESS_META[progress].variant}>{REVIEW_PROGRESS_META[progress].label}</Badge>

@@ -6,7 +6,8 @@ import { requireCompany } from "@/lib/services/session";
 import { ROLE_CATALOG, DEPARTMENT_LABELS } from "@/lib/agents/roles";
 import { POSITION_CONFIG, nextPosition } from "@/lib/agents/positions";
 import { modelFor } from "@/lib/agents/agent";
-import { resolveTools } from "@/lib/tools";
+import { resolveEmployeeTools } from "@/lib/tools";
+import { CUSTOM_ROLE_DEPARTMENTS, CUSTOM_ROLE_EMOJIS, parseCustomRole, parseCustomWork, roleTitleOf } from "@/lib/agents/custom-role";
 import { TOOL_LABELS } from "@/lib/tools/types";
 import { EMPLOYEE_STATUS_META, TASK_STATUS_LABELS } from "@/lib/labels";
 import { PROMOTION_RULES } from "@/lib/agents/scoring";
@@ -18,6 +19,7 @@ import { formatDateTime, formatUsd } from "@/lib/utils";
 import { daysAgoIso, startOfDayInTz } from "@/lib/time";
 import { fireEmployee, promoteEmployee } from "../actions";
 import { EmployeeSettingsForm, RatingForm } from "./settings-form";
+import { CustomRoleForm } from "./custom-role-form";
 
 export const metadata: Metadata = { title: "직원 상세" };
 
@@ -46,10 +48,23 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
   const openRequests = (ceoRequests ?? []).map((r) => r.todos).filter((t): t is NonNullable<typeof t> => t?.status === "open");
 
   const role = ROLE_CATALOG[e.role as RoleKey];
+  const customDef = e.role === "custom" ? parseCustomRole(e.custom_role) : null;
   const position = e.position as Position;
   const cfg = POSITION_CONFIG[position];
   const next = nextPosition(position);
-  const tools = resolveTools(e.role as RoleKey, position);
+  const tools = resolveEmployeeTools(e);
+  // 직접 만든 직무의 최근 결과물 (마이그레이션 전이면 stage = 'custom' 행이 없어 빈 목록)
+  const { data: deliverables } =
+    e.role === "custom"
+      ? await supabase
+          .from("aio_task_results")
+          .select("id, output, created_at")
+          .eq("company_id", companyId)
+          .eq("employee_id", id)
+          .eq("stage", "custom")
+          .order("created_at", { ascending: false })
+          .limit(5)
+      : { data: [] };
   const meta = EMPLOYEE_STATUS_META[e.status as EmployeeStatus];
   const tokensToday = (usageToday ?? []).reduce((s, u) => s + u.input_tokens + u.output_tokens, 0);
   const costToday = (usageToday ?? []).reduce((s, u) => s + Number(u.estimated_cost), 0);
@@ -73,7 +88,8 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
         <div className="flex-1">
           <h1 className="text-2xl font-bold">{e.name}</h1>
           <p className="text-sm text-muted-foreground">
-            {role.title} · {DEPARTMENT_LABELS[e.department as Department]}
+            {roleTitleOf(e)}
+            {customDef ? " ✨" : ""} · {DEPARTMENT_LABELS[e.department as Department]}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Badge variant="outline">
@@ -103,6 +119,81 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
           </div>
         ) : null}
       </div>
+
+      {e.role === "custom" ? (
+        <section className="grid gap-4 rounded-2xl border-2 border-dashed bg-card p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="grid gap-1">
+              <h2 className="text-sm font-semibold">✨ 직접 만든 직무</h2>
+              {customDef ? (
+                <p className="text-sm text-muted-foreground">{customDef.description}</p>
+              ) : (
+                <p className="text-sm text-rose-600">직무 정의가 비어 있어 업무를 하지 않고 있어요. 직무를 정의해 주세요.</p>
+              )}
+            </div>
+            {e.is_active ? (
+              <CustomRoleForm
+                employeeId={e.id}
+                current={{
+                  ...(customDef ?? { title: "", description: "", duties: [], deliverable: "", web_search: false }),
+                  department: e.department,
+                  avatar: e.avatar,
+                }}
+                departments={CUSTOM_ROLE_DEPARTMENTS.map((d) => ({ key: d, label: DEPARTMENT_LABELS[d] }))}
+                emojis={CUSTOM_ROLE_EMOJIS}
+              />
+            ) : null}
+          </div>
+          {customDef ? (
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs text-muted-foreground">매일 만들 결과물</dt>
+                <dd>{customDef.deliverable}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">웹 검색</dt>
+                <dd>
+                  {customDef.web_search ? (tools.includes("webSearch") ? "사용" : `켜 두었지만 ${cfg.label} 직급에서는 쓸 수 없어요 (승진하면 사용)`) : "사용 안 함"}
+                </dd>
+              </div>
+            </dl>
+          ) : null}
+          <div className="grid gap-2">
+            <h3 className="text-sm font-semibold">최근 결과물</h3>
+            {deliverables?.length ? (
+              <ul className="grid gap-2">
+                {deliverables.map((d) => {
+                  const out = parseCustomWork(d.output);
+                  if (!out) return null;
+                  return (
+                    <li key={d.id}>
+                      <details className="group rounded-lg bg-muted/60 p-3">
+                        <summary className="cursor-pointer text-sm font-medium">
+                          {out.deliverable_title} <span className="text-xs font-normal text-muted-foreground">· {formatDateTime(d.created_at)}</span>
+                        </summary>
+                        <div className="mt-2 grid gap-2 text-sm">
+                          <p className="text-muted-foreground">{out.summary}</p>
+                          <p className="rounded-md bg-card p-3 whitespace-pre-wrap">{out.deliverable}</p>
+                          {out.key_points.length ? (
+                            <ul className="list-disc pl-4">
+                              {out.key_points.map((k) => (
+                                <li key={k}>{k}</li>
+                              ))}
+                            </ul>
+                          ) : null}
+                          {out.ceo_needs ? <p className="rounded-md bg-amber-100 p-2 text-amber-900">🙋 CEO 에게: {out.ceo_needs}</p> : null}
+                        </div>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">아직 결과물이 없어요. 다음 업무일(개발 · 디자인 · 전문 직무 단계)에 첫 결과물을 만들어요.</p>
+            )}
+          </div>
+        </section>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="grid content-start gap-3 rounded-xl border bg-card p-5">
@@ -165,7 +256,7 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
           </dl>
           <h3 className="mt-2 text-sm font-semibold">주요 업무</h3>
           <ul className="list-disc pl-4 text-sm text-muted-foreground">
-            {role.duties.map((d) => (
+            {(customDef ? customDef.duties : role.duties).map((d) => (
               <li key={d}>{d}</li>
             ))}
           </ul>

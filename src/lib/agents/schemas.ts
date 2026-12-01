@@ -209,6 +209,18 @@ export const DesignOutputSchema = z.object({
 });
 export type DesignOutput = z.infer<typeof DesignOutputSchema>;
 
+/** 직접 만든 직무 — 그날의 결과물 1건 */
+export const CustomWorkOutputSchema = z.object({
+  summary: z.string().describe("오늘 한 일 요약 2~3문장"),
+  deliverable_title: z.string().describe("결과물 제목"),
+  deliverable: z.string().describe("결과물 본문. 마크다운 가능. 바로 쓸 수 있을 만큼 구체적으로"),
+  key_points: z.array(z.string()).describe("CEO 가 알아야 할 핵심 3~5개"),
+  next_actions: z.array(z.string()).describe("다음에 할 일 1~3개"),
+  ceo_needs: z.string().describe("CEO 의 결정 · 도움이 필요한 것. 없으면 빈 문자열"),
+  confidence: Score,
+});
+export type CustomWorkOutput = z.infer<typeof CustomWorkOutputSchema>;
+
 /** Meeting — 참가자 1명의 발언 */
 export const MeetingTurnSchema = z.object({
   opinion: z.string().describe("자신의 조사/분석 결과에 근거한 의견 (3~5문장)"),

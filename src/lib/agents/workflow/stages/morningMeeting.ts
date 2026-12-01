@@ -11,6 +11,13 @@ import { formatDirectivesForMeeting } from "@/lib/agents/prompts/directive";
 import type { AgentEmployee } from "@/lib/agents/agent";
 import type { WorkflowContext } from "../context";
 import { createMeeting, taskTypeForRole, validIndex } from "../helpers";
+import { customRoleSummary, parseCustomRole, roleTitleOf } from "@/lib/agents/custom-role";
+
+/** 직접 만든 직무는 비서실장이 무슨 일을 맡길지 알 수 있도록 직무 정의를 한 줄로 보여 준다 */
+function customLine(e: AgentEmployee): string | null {
+  const def = e.role === "custom" ? parseCustomRole(e.row.custom_role) : null;
+  return def ? customRoleSummary(def) : null;
+}
 
 /** 비서실장이 없거나 일부 직원이 빠졌을 때 쓰는 기본 업무 */
 function defaultAssignment(e: AgentEmployee, keywords: string[]) {
@@ -35,6 +42,10 @@ function defaultAssignment(e: AgentEmployee, keywords: string[]) {
       return { title: "사업 기회 기술 검토 · MVP 설계", description: "오늘 나온 사업 기회를 실제로 만들 수 있는지 검토하고 MVP 범위와 개발 기간을 정한다.", keywords: [] };
     case "designer":
       return { title: "오늘 콘텐츠 디자인 가이드 작성", description: "오늘 기획된 콘텐츠의 컬러 · 레이아웃 · 썸네일 · 이미지 프롬프트를 정한다.", keywords: [] };
+    case "custom": {
+      const def = parseCustomRole(e.row.custom_role);
+      return def ? { title: `${def.title} 정기 업무`, description: def.deliverable, keywords: [] } : { title: `${role.title} 정기 업무`, description: role.description, keywords: [] };
+    }
     default:
       return { title: `${role.title} 정기 업무`, description: role.description, keywords: [] };
   }
@@ -81,7 +92,7 @@ export async function morningMeetingStage(ctx: WorkflowContext) {
       include: ["company", "ceoPreferences", "memory", "records"],
       taskPrompt: morningMeetingPrompt({
         employeesList: workers
-          .map((e, i) => `[${i}] ${e.name} — ${ROLE_CATALOG[e.role].title} (${e.position}). 전문: ${e.row.specialty.join(", ")}${e.row.interests.length ? ` / CEO 지정 관심: ${e.row.interests.join(", ")}` : ""}`)
+          .map((e, i) => `[${i}] ${e.name} — ${roleTitleOf(e.row)} (${e.position}). ${customLine(e) ?? `전문: ${e.row.specialty.join(", ")}`}${e.row.interests.length ? ` / CEO 지정 관심: ${e.row.interests.join(", ")}` : ""}`)
           .join("\n"),
         yesterdayTrends: formatTrends(trends),
         pendingFollowups: followups.length ? followups.map((t) => `- ${t.title}`).join("\n") : "(없음)",

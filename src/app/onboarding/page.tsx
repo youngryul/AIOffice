@@ -16,7 +16,9 @@ export default async function OnboardingPage() {
       .maybeSingle();
     if (company?.onboarding_completed) redirect("/dashboard");
   }
-  const roles = Object.values(ROLE_CATALOG).map((r) => ({
+  const roles = Object.values(ROLE_CATALOG)
+    .filter((r) => r.key !== "custom")
+    .map((r) => ({
     key: r.key,
     title: r.title,
     avatar: r.avatar,

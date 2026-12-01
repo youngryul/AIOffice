@@ -82,7 +82,7 @@ export const STAGE_LABELS: Record<WorkflowStage, string> = {
   team_review: "팀 검토 · 팩트체크",
   analysis: "사업 분석",
   content: "콘텐츠 기획",
-  build_design: "개발 · 디자인",
+  build_design: "개발 · 디자인 · 전문 직무",
   executive_meeting: "임원 회의",
   executive_summary: "CEO 보고",
   done: "퇴근",

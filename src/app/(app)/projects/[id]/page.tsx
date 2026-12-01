@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCompany } from "@/lib/services/session";
-import { RESEARCH_ROLES, ROLE_CATALOG } from "@/lib/agents/roles";
+import { RESEARCH_ROLES } from "@/lib/agents/roles";
+import { roleTitleOf } from "@/lib/agents/custom-role";
 import { APPROVAL_STATUS_LABELS, PLATFORM_LABELS, TASK_STATUS_LABELS } from "@/lib/labels";
 import type { ApprovalStatus, Platform, RoleKey, TaskStatus } from "@/lib/types/domain";
 import { Badge } from "@/components/ui/badge";
@@ -39,7 +40,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
   const [members, employees, tasks, opps, contents, meetings, approvals, trends] = await Promise.all([
     supabase.from("aio_project_members").select("employee_id").eq("project_id", id).eq("company_id", companyId),
-    supabase.from("aio_employees").select("id, name, avatar, role").eq("company_id", companyId).eq("is_active", true),
+    supabase.from("aio_employees").select("*").eq("company_id", companyId).eq("is_active", true),
     supabase.from("aio_tasks").select("id, title, status").eq("company_id", companyId).eq("project_id", id).order("created_at", { ascending: false }).limit(20),
     supabase.from("aio_opportunities").select("id, title, opportunity_score").eq("company_id", companyId).eq("project_id", id),
     supabase.from("aio_content_ideas").select("id, title, platform, total_score").eq("company_id", companyId).eq("project_id", id),
@@ -186,7 +187,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             {(employees.data ?? []).map((e) => (
               <label key={e.id} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="members" value={e.id} defaultChecked={memberIds.has(e.id)} className="size-4" />
-                {e.avatar} {e.name} <span className="text-xs text-muted-foreground">{ROLE_CATALOG[e.role as RoleKey].title}</span>
+                {e.avatar} {e.name} <span className="text-xs text-muted-foreground">{roleTitleOf(e)}</span>
               </label>
             ))}
             <Button size="sm" variant="outline" className="w-fit">

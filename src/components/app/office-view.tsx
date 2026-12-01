@@ -38,6 +38,7 @@ const ROOM_META: Record<RoomKey, { label: string; deco: string; tone: string }> 
   quality: { label: "품질팀", deco: "🔎", tone: "bg-[oklch(0.96_0.02_70)] dark:bg-[oklch(0.27_0.02_60)]" },
   engineering: { label: "개발팀", deco: "💻", tone: "bg-[oklch(0.96_0.03_190)] dark:bg-[oklch(0.27_0.04_200)]" },
   design: { label: "디자인팀", deco: "🖌️", tone: "bg-[oklch(0.96_0.035_340)] dark:bg-[oklch(0.27_0.04_340)]" },
+  operations: { label: "운영팀", deco: "📋", tone: "bg-[oklch(0.96_0.03_120)] dark:bg-[oklch(0.27_0.035_120)]" },
 };
 // 보기 좋은 순서 + 혹시 빠진 부서는 뒤에 붙인다
 const ROOM_ORDER: RoomKey[] = [...new Set<RoomKey>(["executive", "meeting", "research", "content", "strategy", "quality", ...DEPARTMENTS])];

@@ -4,12 +4,13 @@ import { requireCompany } from "@/lib/services/session";
 import { ROLE_CATALOG, DEPARTMENT_LABELS } from "@/lib/agents/roles";
 import { POSITION_CONFIG } from "@/lib/agents/positions";
 import { EMPLOYEE_STATUS_META } from "@/lib/labels";
-import type { Department, EmployeeStatus, Position, RoleKey } from "@/lib/types/domain";
+import { CUSTOM_ROLE_DEPARTMENTS, CUSTOM_ROLE_EMOJIS, CUSTOM_ROLE_EXAMPLES, parseCustomRole, roleTitleOf } from "@/lib/agents/custom-role";
+import type { Department, EmployeeStatus, Position } from "@/lib/types/domain";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, ScoreBar } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/utils";
-import { HireForm } from "./hire-form";
+import { HireForm, type CustomRoleTemplate } from "./hire-form";
 import { CritterAvatar } from "@/components/app/critter";
 import { rehireEmployee } from "./actions";
 
@@ -21,6 +22,14 @@ export default async function EmployeesPage() {
   const active = (employees ?? []).filter((e) => e.is_active);
   const former = (employees ?? []).filter((e) => !e.is_active);
 
+  // "눌러서 채우기": 이 회사에서 전에 만든 직무를 먼저, 그다음 예시 직무 (직무명 중복 제거)
+  const madeBefore: CustomRoleTemplate[] = (employees ?? []).flatMap((e) => {
+    const def = e.role === "custom" ? parseCustomRole(e.custom_role) : null;
+    return def ? [{ ...def, department: e.department, avatar: e.avatar }] : [];
+  });
+  const seenTitles = new Set<string>();
+  const templates = [...madeBefore, ...CUSTOM_ROLE_EXAMPLES].filter((t) => !seenTitles.has(t.title) && seenTitles.add(t.title)).slice(0, 8);
+
   return (
     <div className="grid gap-8">
       <PageHeader title="AI 직원" description="직급은 권한입니다 — 높을수록 더 좋은 모델, 더 큰 token budget, 더 많은 Tool, 검토 권한을 가집니다." />
@@ -28,8 +37,13 @@ export default async function EmployeesPage() {
       <section className="rounded-xl border bg-card p-5">
         <h2 className="mb-3 text-sm font-semibold">AI 직원 채용</h2>
         <HireForm
-          roles={Object.values(ROLE_CATALOG).map((r) => ({ key: r.key, label: `${r.avatar} ${r.title}` }))}
+          roles={Object.values(ROLE_CATALOG)
+            .filter((r) => r.key !== "custom")
+            .map((r) => ({ key: r.key, label: `${r.avatar} ${r.title}` }))}
           positions={Object.entries(POSITION_CONFIG).map(([key, c]) => ({ key, label: `${c.label} (Lv.${c.level})` }))}
+          departments={CUSTOM_ROLE_DEPARTMENTS.map((d) => ({ key: d, label: DEPARTMENT_LABELS[d] }))}
+          emojis={CUSTOM_ROLE_EMOJIS}
+          templates={templates}
         />
       </section>
 
@@ -44,7 +58,10 @@ export default async function EmployeesPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="font-[family-name:var(--font-cute)] text-lg leading-tight">{e.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{ROLE_CATALOG[e.role as RoleKey].title}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {roleTitleOf(e)}
+                    {e.role === "custom" ? " ✨" : ""}
+                  </p>
                 </div>
                 {e.promotion_candidate ? <Badge variant="success">승진 후보</Badge> : null}
               </div>
@@ -77,7 +94,7 @@ export default async function EmployeesPage() {
             {former.map((e) => (
               <li key={e.id} className="flex items-center justify-between px-4 py-2 text-sm">
                 <span className="flex items-center gap-2">
-                  <CritterAvatar role={e.role} avatar={e.avatar} status="offline" size="sm" className="grayscale" /> {e.name} · {ROLE_CATALOG[e.role as RoleKey].title}
+                  <CritterAvatar role={e.role} avatar={e.avatar} status="offline" size="sm" className="grayscale" /> {e.name} · {roleTitleOf(e)}
                 </span>
                 <form action={rehireEmployee.bind(null, e.id)}>
                   <Button size="sm" variant="outline">
