@@ -156,7 +156,6 @@ export const ContentOutputSchema = z.object({
 });
 export type ContentOutput = z.infer<typeof ContentOutputSchema>;
 
-/** Meeting — 참가자 1명의 발언 */
 /** Developer — 사업 기회 기술 검토 · MVP 설계 */
 export const TECH_VERDICTS = ["build_now", "validate_first", "not_recommended"] as const;
 export const TechReviewOutputSchema = z.object({
@@ -210,6 +209,7 @@ export const DesignOutputSchema = z.object({
 });
 export type DesignOutput = z.infer<typeof DesignOutputSchema>;
 
+/** Meeting — 참가자 1명의 발언 */
 export const MeetingTurnSchema = z.object({
   opinion: z.string().describe("자신의 조사/분석 결과에 근거한 의견 (3~5문장)"),
   key_points: z.array(z.string()),
