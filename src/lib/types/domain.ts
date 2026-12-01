@@ -71,6 +71,7 @@ export const WORKFLOW_STAGES = [
   "morning_meeting",
   "research",
   "team_review",
+  "team_chat",
   "analysis",
   "content",
   "build_design",

@@ -13,6 +13,7 @@ import { activeProjects, formatProjects } from "@/lib/tools/projectContext";
 import { recentCompanyRecords } from "@/lib/tools/database";
 import { formatCompanyContext, type CompanyContext } from "@/lib/tools/companyContext";
 import { ceoMessagesForPrompt } from "@/lib/services/ceo-todos";
+import { teamChatsForPrompt } from "@/lib/services/team-chats";
 import { getDirectivesForDate } from "@/lib/tools/ceoDirectives";
 import type { Position, RoleKey, TrendCategory } from "@/lib/types/domain";
 import { POSITION_CONFIG, hasPermission, type Permission } from "./positions";
@@ -99,6 +100,12 @@ export class AgentEmployee {
     jobs.push(
       ceoMessagesForPrompt(this.db, this.company.id, this.id).then((m) => {
         ctx.ceoMessages = m;
+      }),
+    );
+    // 오늘 직원 톡방에서 정한 결론 · 내가 하기로 한 일 (톡방 단계 이후 업무에 들어간다)
+    jobs.push(
+      teamChatsForPrompt(this.db, this.company.id, this.id, this.runId).then((t) => {
+        ctx.teamChats = t;
       }),
     );
     if (canUse(this.tools, "memory")) {

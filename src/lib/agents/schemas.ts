@@ -358,3 +358,35 @@ export const CeoDirectiveAckSchema = z.object({
     .describe("직원 목록의 모든 직원에게 정확히 1개씩"),
 });
 export type CeoDirectiveAck = z.infer<typeof CeoDirectiveAckSchema>;
+
+/** 직원 톡방 — 직원이 스스로 단톡방이 필요한지 판단하고 만든다 */
+export const ChatRoomProposalSchema = z.object({
+  need_room: z.boolean().describe("오늘 업무를 위해 동료와 따로 이야기할 단톡방이 꼭 필요하면 true. 혼자 할 수 있으면 false"),
+  title: z.string().describe("방 이름 (15자 내외, 예: '리서치→콘텐츠 연결'). need_room 이 false 면 빈 문자열"),
+  purpose: z.string().describe("이 방에서 정할 것 한 문장. need_room 이 false 면 빈 문자열"),
+  invite_indexes: z.array(z.number()).describe("초대할 동료 번호 1~3명 (동료 목록의 번호). need_room 이 false 면 빈 배열"),
+  first_message: z.string().describe("방을 열며 하는 첫 메시지. 메신저 말투 1~3문장. need_room 이 false 면 빈 문자열"),
+});
+export type ChatRoomProposal = z.infer<typeof ChatRoomProposalSchema>;
+
+/** 직원 톡방 — 한 사람의 메시지 */
+export const ChatTurnSchema = z.object({
+  message: z.string().describe("단톡방에 보낼 메시지. 동료에게 하는 메신저 말투 존댓말 1~3문장. 목록 · 마크다운 금지"),
+  ready_to_wrap_up: z.boolean().describe("이 방에서 정할 것이 충분히 정해졌으면 true"),
+});
+export type ChatTurn = z.infer<typeof ChatTurnSchema>;
+
+/** 직원 톡방 — 방을 만든 직원이 대화를 마무리하며 정리 */
+export const ChatConclusionSchema = z.object({
+  summary: z.string().describe("대화에서 정한 결론 1~2문장. 대화에 없던 내용은 쓰지 않는다"),
+  closing_message: z.string().describe("방에 남기는 마무리 메시지 1문장 (메신저 말투)"),
+  action_items: z
+    .array(
+      z.object({
+        member_index: z.number().describe("참여자 목록의 번호"),
+        task: z.string().describe("그 사람이 오늘 남은 업무에서 할 일 한 줄"),
+      }),
+    )
+    .describe("참여자별 할 일 0~4개"),
+});
+export type ChatConclusion = z.infer<typeof ChatConclusionSchema>;

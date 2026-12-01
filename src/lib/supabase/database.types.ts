@@ -322,6 +322,99 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"aio_chat_messages": {
+                  Row: {
+                    "company_id": string,"content": string,"created_at": string,"employee_id": string | null,"id": string,"kind": string,"room_id": string
+                  }
+                  Insert: {
+                    "company_id": string,"content": string,"created_at"?: string,"employee_id"?: string | null,"id"?: string,"kind"?: string,"room_id": string
+                  }
+                  Update: {
+                    "company_id"?: string,"content"?: string,"created_at"?: string,"employee_id"?: string | null,"id"?: string,"kind"?: string,"room_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_chat_messages_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_chat_messages_employee_id_fkey"
+      columns: ["employee_id"]
+isOneToOne: false
+      referencedRelation: "aio_employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_chat_messages_room_id_fkey"
+      columns: ["room_id"]
+isOneToOne: false
+      referencedRelation: "aio_chat_rooms"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"aio_chat_room_members": {
+                  Row: {
+                    "company_id": string,"employee_id": string,"joined_at": string,"room_id": string
+                  }
+                  Insert: {
+                    "company_id": string,"employee_id": string,"joined_at"?: string,"room_id": string
+                  }
+                  Update: {
+                    "company_id"?: string,"employee_id"?: string,"joined_at"?: string,"room_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_chat_room_members_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_chat_room_members_employee_id_fkey"
+      columns: ["employee_id"]
+isOneToOne: false
+      referencedRelation: "aio_employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_chat_room_members_room_id_fkey"
+      columns: ["room_id"]
+isOneToOne: false
+      referencedRelation: "aio_chat_rooms"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"aio_chat_rooms": {
+                  Row: {
+                    "action_items": Json,"company_id": string,"concluded_at": string | null,"created_at": string,"created_by": string | null,"id": string,"last_message_at": string,"purpose": string | null,"run_id": string | null,"status": string,"summary": string | null,"title": string
+                  }
+                  Insert: {
+                    "action_items"?: Json,"company_id": string,"concluded_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_message_at"?: string,"purpose"?: string | null,"run_id"?: string | null,"status"?: string,"summary"?: string | null,"title": string
+                  }
+                  Update: {
+                    "action_items"?: Json,"company_id"?: string,"concluded_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_message_at"?: string,"purpose"?: string | null,"run_id"?: string | null,"status"?: string,"summary"?: string | null,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_chat_rooms_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_chat_rooms_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "aio_employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_chat_rooms_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "aio_workday_runs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"aio_employee_messages": {
                   Row: {
                     "company_id": string,"content": string,"created_at": string,"employee_id": string,"id": string,"kind": string,"read_at": string | null,"sender": string,"todo_id": string | null

@@ -19,6 +19,8 @@ export const STAGE_SCHEDULE_KEY: Record<ActiveStage, keyof WorkSchedule> = {
   morning_meeting: "morning_meeting",
   research: "research",
   team_review: "team_review",
+  // 팀 검토가 끝나면 바로 이어서 (별도 시간표 없음)
+  team_chat: "team_review",
   analysis: "content",
   content: "content",
   // 콘텐츠 기획이 끝나면 바로 이어서 (별도 시간표 없음)

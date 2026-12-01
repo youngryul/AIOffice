@@ -11,6 +11,9 @@ import {
   PerformanceReviewReplySchema,
   PerformanceReviewSummarySchema,
   CeoDirectiveAckSchema,
+  ChatConclusionSchema,
+  ChatRoomProposalSchema,
+  ChatTurnSchema,
   ReviewOutputSchema,
   WorkOutputSchema,
 } from "@/lib/agents/schemas";
@@ -51,6 +54,9 @@ const SCHEMAS = {
   performance_review_reply: PerformanceReviewReplySchema,
   performance_review_summary: PerformanceReviewSummarySchema,
   ceo_directive_ack: CeoDirectiveAckSchema,
+  team_chat_proposal: ChatRoomProposalSchema,
+  team_chat_turn: ChatTurnSchema,
+  team_chat_conclusion: ChatConclusionSchema,
 };
 
 describe("Structured Output schemas", () => {

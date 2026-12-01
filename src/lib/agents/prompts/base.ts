@@ -59,6 +59,8 @@ export interface ContextSections {
   company?: string;
   /** CEO 가 이 직원에게 보낸 최근 메시지 (요청한 CEO 할 일 완료/보류 알림 등). include 와 무관하게 항상 들어간다 */
   ceoMessages?: string;
+  /** 오늘 내가 참여한 직원 톡방의 결론 · 내가 하기로 한 일. include 와 무관하게 항상 들어간다 */
+  teamChats?: string;
   ceoPreferences?: string;
   memory?: string;
   projects?: string;
@@ -70,6 +72,7 @@ export interface ContextSections {
 const SECTION_TITLES: Record<keyof ContextSections, string> = {
   company: "Company",
   ceoMessages: "Messages From CEO (나에게 온 CEO 메시지)",
+  teamChats: "Team Chats Today (오늘 직원 톡방에서 정한 것 — 업무에 반영)",
   ceoPreferences: "CEO Preferences",
   memory: "Relevant Memory",
   projects: "Relevant Projects",
