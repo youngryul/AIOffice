@@ -6,7 +6,7 @@
 export const POSITIONS = ["intern", "associate", "senior", "manager", "director", "executive"] as const;
 export type Position = (typeof POSITIONS)[number];
 
-export const DEPARTMENTS = ["executive", "research", "strategy", "content", "quality"] as const;
+export const DEPARTMENTS = ["executive", "research", "strategy", "content", "quality", "engineering", "design"] as const;
 export type Department = (typeof DEPARTMENTS)[number];
 
 export const ROLES = [
@@ -18,6 +18,8 @@ export const ROLES = [
   "brand_strategist",
   "content_strategist",
   "fact_checker",
+  "developer",
+  "designer",
 ] as const;
 export type RoleKey = (typeof ROLES)[number];
 
@@ -69,6 +71,7 @@ export const WORKFLOW_STAGES = [
   "team_review",
   "analysis",
   "content",
+  "build_design",
   "executive_meeting",
   "executive_summary",
   "done",

@@ -135,6 +135,34 @@ export const ROLE_CATALOG: Record<RoleKey, RoleDefinition> = {
     tools: ["trendSearch", "memory", "companyContext", "database", "webSearch"],
     mvpDefault: false,
   },
+  developer: {
+    key: "developer",
+    title: "개발자 (Software Engineer)",
+    defaultName: "오준서",
+    avatar: "🛠️",
+    department: "engineering",
+    defaultPosition: "senior",
+    description: "사업 기회를 실제로 만들 수 있는지 기술적으로 검토하고 MVP 설계를 만든다",
+    duties: ["MVP 기술 설계", "기술 스택 선정", "개발 기간 추정", "기술 위험 분석", "활용할 API · 오픈소스 정리", "첫 프로토타입 범위 정의"],
+    specialty: ["Next.js", "TypeScript", "Supabase", "AI API 연동", "MVP 설계", "업무 자동화"],
+    personality: "실용적인 풀스택 개발자. 가장 작은 버전부터 만들자고 말하고, 어려운 부분은 숨기지 않는다.",
+    tools: ["companyContext", "memory", "projectContext", "trendSearch", "database"],
+    mvpDefault: false,
+  },
+  designer: {
+    key: "designer",
+    title: "디자이너 (Product & Content Designer)",
+    defaultName: "서지우",
+    avatar: "🎨",
+    department: "design",
+    defaultPosition: "senior",
+    description: "콘텐츠와 제품의 비주얼 방향을 잡고, 바로 제작할 수 있는 디자인 가이드를 만든다",
+    duties: ["캐러셀 · 릴스 디자인 가이드", "썸네일 문구와 구도", "컬러 · 타이포그래피 방향", "이미지 생성 프롬프트", "랜딩 페이지 구성안"],
+    specialty: ["UI/UX", "브랜드 디자인", "카드뉴스", "썸네일", "이미지 생성 프롬프트", "랜딩 페이지"],
+    personality: "디테일에 강하고 일관성을 중시한다. 예쁜 것보다 한눈에 읽히는 것을 우선한다.",
+    tools: ["companyContext", "memory", "projectContext", "trendSearch"],
+    mvpDefault: false,
+  },
 };
 
 export const MVP_ROLES: RoleKey[] = (Object.values(ROLE_CATALOG) as RoleDefinition[])
@@ -149,4 +177,6 @@ export const DEPARTMENT_LABELS: Record<Department, string> = {
   strategy: "전략팀",
   content: "콘텐츠팀",
   quality: "품질팀",
+  engineering: "개발팀",
+  design: "디자인팀",
 };

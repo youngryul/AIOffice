@@ -29,6 +29,8 @@ export async function hireEmployee(_prev: ActionState, formData: FormData): Prom
   if (!parsed.success) return { error: "역할을 선택하세요." };
 
   const { error } = await supabase.from("aio_employees").insert(buildEmployeeRow({ companyId, userId, ...parsed.data }));
+  // 새 역할을 코드에만 추가하고 DB 마이그레이션을 아직 적용하지 않은 경우 (role/department check 제약)
+  if (error?.code === "23514") return { error: "이 역할은 DB 업데이트가 필요해요. supabase/migrations 의 최신 마이그레이션을 적용한 뒤 다시 채용하세요." };
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
   return { ok: true };

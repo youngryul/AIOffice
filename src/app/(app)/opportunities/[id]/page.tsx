@@ -5,6 +5,8 @@ import { requireCompany } from "@/lib/services/session";
 import { OPPORTUNITY_STATUS_LABELS } from "@/lib/labels";
 import { OPPORTUNITY_STATUSES } from "@/lib/types/domain";
 import { StatusSelect } from "@/components/app/status-select";
+import { TechReviewPanel } from "@/components/app/build-design-panels";
+import { parseTechReview } from "@/lib/agents/build-design";
 import { formatDate } from "@/lib/utils";
 import { setOpportunityStatus } from "../actions";
 
@@ -22,6 +24,7 @@ export default async function OpportunityDetailPage({ params }: { params: Promis
   if (!o) notFound();
   const trend = o.trends as { id: string; name: string } | null;
   const author = o.employees as { name: string; avatar: string } | null;
+  const techReview = parseTechReview(o.tech_review);
 
   const fields = [
     ["Trend", o.trend],
@@ -80,6 +83,13 @@ export default async function OpportunityDetailPage({ params }: { params: Promis
           </div>
         ))}
       </dl>
+      {techReview ? (
+        <TechReviewPanel review={techReview} />
+      ) : o.status === "BUILD" || o.status === "VALIDATING" ? (
+        <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+          🛠️ 개발자가 다음 업무 사이클에서 이 기회의 기술 검토와 MVP 설계를 맡아요. (개발자 직원이 없다면 직원 메뉴에서 채용하세요.)
+        </p>
+      ) : null}
     </div>
   );
 }

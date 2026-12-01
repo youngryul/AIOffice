@@ -181,6 +181,57 @@ export const CRITTERS: Record<RoleKey, CritterDef> = {
       </>
     ),
   },
+  // 🐱 개발자 — 치즈 고양이 후드 + 수염 + 노트북
+  developer: {
+    species: "고양이",
+    back: (
+      <>
+        <path d="M22 36 L24 12 L42 25 Z" fill="#f4c48e" {...line} />
+        <path d="M78 36 L76 12 L58 25 Z" fill="#f4c48e" {...line} />
+        <path d="M27 28 L28 19 L34 24" fill="none" {...line} strokeWidth={1.6} />
+        <path d="M73 28 L72 19 L66 24" fill="none" {...line} strokeWidth={1.6} />
+      </>
+    ),
+    pattern: (
+      <>
+        <path d={HOOD_PATH} fill="#f4c48e" {...line} />
+        <path d="M44 25 L46 32 M50 23 L50 31 M56 25 L54 32" {...line} strokeWidth={1.8} />
+      </>
+    ),
+    front: (
+      <>
+        <path d="M18 60 L8 58 M18 64 L8 66 M82 60 L92 58 M82 64 L92 66" {...line} strokeWidth={1.4} />
+        <rect x="33" y="73" width="34" height="13" rx="2.5" fill="#cfd8e3" {...line} strokeWidth={2} />
+        <path d="M29 86 L71 86" {...line} strokeWidth={2.4} />
+        <circle cx="50" cy="79.5" r="1.8" fill={INK} />
+      </>
+    ),
+  },
+  // 🐰 디자이너 — 긴 귀 토끼 + 베레모 + 붓
+  designer: {
+    species: "토끼",
+    back: (
+      <>
+        <ellipse cx="38" cy="13" rx="6.5" ry="15" fill={FACE} {...line} transform="rotate(-12 38 13)" />
+        <ellipse cx="62" cy="13" rx="6.5" ry="15" fill={FACE} {...line} transform="rotate(12 62 13)" />
+        <ellipse cx="38" cy="14" rx="2.6" ry="9" fill="#fbc8d4" transform="rotate(-12 38 14)" />
+        <ellipse cx="62" cy="14" rx="2.6" ry="9" fill="#fbc8d4" transform="rotate(12 62 14)" />
+      </>
+    ),
+    pattern: (
+      <>
+        <path d="M22 34 C22 20 76 16 80 31 C72 36 32 38 22 34 Z" fill="#e5708c" {...line} />
+        <path d="M52 20 L53 14" {...line} strokeWidth={2.2} />
+      </>
+    ),
+    front: (
+      <>
+        <path d="M84 73 L92 60" stroke="#b07a4f" strokeWidth={4} strokeLinecap="round" />
+        <path d="M84 73 L92 60" fill="none" {...line} strokeWidth={1.2} />
+        <path d="M90 62 C88 55 93 48 99 46 C100 53 97 60 93 63 Z" fill="#7fb3f5" {...line} strokeWidth={1.8} />
+      </>
+    ),
+  },
 };
 
 /** emoji 아바타 → 역할 역매핑 (role 정보가 없는 조회 결과 대비) */

@@ -3,6 +3,7 @@ import type { TablesInsert } from "@/lib/supabase/database.types";
 import { toJson } from "@/lib/supabase/json";
 import { ExecutiveSummarySchema, type AnalysisOutput, type ExecutiveSummaryOutput } from "@/lib/agents/schemas";
 import { executiveSummaryPrompt } from "@/lib/agents/prompts/tasks";
+import { parseTechReview, TECH_VERDICT_META } from "@/lib/agents/build-design";
 import { enqueueNotionSync, type NotionEntityType } from "@/lib/tools/notion";
 import { recomputeEmployeePerformance } from "@/lib/services/performance";
 import type { BriefItem, CompetitorMovement, ThingToTry } from "@/lib/types/domain";
@@ -54,7 +55,14 @@ export async function executiveSummaryStage(ctx: WorkflowContext) {
         taskPrompt: executiveSummaryPrompt({
           aiTrends: aiTrends.map((t, i) => `[${i}] ${t.name} (score ${t.current_score}): ${truncate(t.summary, 250)}`).join("\n") || "(없음)",
           vibeTrends: vibeTrends.map((t, i) => `[${i}] ${t.name} (score ${t.current_score}${t.try_worthy ? `, 써볼 가치: ${t.try_reason ?? "있음"}` : ""}): ${truncate(t.summary, 250)}`).join("\n") || "(없음)",
-          opportunities: topOpps.map((o, i) => `[${i}] ${o.title} (score ${o.opportunity_score}, 난이도 ${o.difficulty}): ${truncate(o.problem, 200)}`).join("\n") || "(없음)",
+          opportunities:
+            topOpps
+              .map((o, i) => {
+                const tech = parseTechReview(o.tech_review);
+                const techNote = tech ? ` / 개발자 검토: ${TECH_VERDICT_META[tech.verdict].label}, MVP ${tech.estimated_days}일 — ${truncate(tech.verdict_reason, 120)}` : "";
+                return `[${i}] ${o.title} (score ${o.opportunity_score}, 난이도 ${o.difficulty}): ${truncate(o.problem, 200)}${techNote}`;
+              })
+              .join("\n") || "(없음)",
           contents: topContents.map((c, i) => `[${i}] [${c.platform}] ${c.title} (score ${c.total_score}) — ${truncate(c.hook, 120)}`).join("\n") || "(없음)",
           meetingDecision: execMinutes ? `${execMinutes.decision ?? ""}\n합의: ${execMinutes.consensus ?? ""}` : "(회의 없음)",
           competitorMovements: competitorMovement.map((c) => `- ${c.name}: ${c.movement} → ${c.implication}`).join("\n") || "(없음)",

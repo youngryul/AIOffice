@@ -156,6 +156,59 @@ export const ContentOutputSchema = z.object({
 export type ContentOutput = z.infer<typeof ContentOutputSchema>;
 
 /** Meeting — 참가자 1명의 발언 */
+/** Developer — 사업 기회 기술 검토 · MVP 설계 */
+export const TECH_VERDICTS = ["build_now", "validate_first", "not_recommended"] as const;
+export const TechReviewOutputSchema = z.object({
+  summary: z.string().describe("오늘 기술 검토 결과 요약 2~3문장"),
+  reviews: z.array(
+    z.object({
+      opportunity_index: z.number().describe("검토한 사업 기회 목록의 index"),
+      verdict: z.enum(TECH_VERDICTS).describe("build_now=바로 MVP 착수 가능, validate_first=수요나 기술을 먼저 검증, not_recommended=지금은 만들지 않는 편이 낫다"),
+      verdict_reason: z.string().describe("판단 이유 1~2문장"),
+      feasibility_score: Score.describe("기술적 실현 가능성 0~100"),
+      recommended_stack: z.array(z.string()).describe("추천 기술 스택 3~6개. '이름 — 고른 이유' 형식"),
+      mvp_features: z.array(z.string()).describe("MVP 에 꼭 필요한 기능 3~5개. 나머지는 뺀다"),
+      build_steps: z.array(z.string()).describe("개발 순서 3~6단계"),
+      estimated_days: z.number().describe("1인 개발자 + AI 코딩 도구 기준 MVP 예상 기간 (일)"),
+      technical_risks: z.array(z.string()).describe("기술 위험 · 막히는 지점 1~4개"),
+      reusable_tools: z.array(z.string()).describe("활용할 API · 오픈소스 · SaaS. 확신이 없으면 '(확인 필요)' 를 붙인다"),
+      first_prototype: z.string().describe("이번 주 안에 만들 수 있는 가장 작은 프로토타입 한 줄"),
+    }),
+  ),
+  confidence: Score,
+});
+export type TechReviewOutput = z.infer<typeof TechReviewOutputSchema>;
+
+/** Designer — 콘텐츠 디자인 가이드 */
+export const DesignOutputSchema = z.object({
+  summary: z.string().describe("오늘 디자인 방향 요약 2~3문장"),
+  guides: z.array(
+    z.object({
+      idea_index: z.number().describe("디자인한 콘텐츠 목록의 index"),
+      concept: z.string().describe("비주얼 컨셉 한 줄"),
+      mood_keywords: z.array(z.string()).describe("무드 키워드 3~5개"),
+      color_palette: z
+        .array(z.object({ hex: z.string().describe("#RRGGBB"), usage: z.string().describe("배경 / 강조 / 본문 글자 등 용도") }))
+        .describe("3~5색"),
+      typography: z.string().describe("제목 · 본문 글꼴 느낌, 굵기, 크기 대비"),
+      layout: z
+        .array(
+          z.object({
+            section: z.string().describe("예: 슬라이드 1, 장면 1 (0~3초), 썸네일"),
+            visual: z.string().describe("화면 구성 · 배치 · 이미지"),
+            text: z.string().describe("화면에 들어갈 문구. 기획 원고 기반으로 짧게"),
+          }),
+        )
+        .describe("슬라이드/장면 순서대로"),
+      thumbnail_text: z.string().describe("썸네일 · 첫 장 핵심 문구 (15자 내외)"),
+      image_prompts: z.array(z.string()).describe("영어 이미지 생성 프롬프트 1~3개"),
+      avoid: z.array(z.string()).describe("이 콘텐츠에서 피해야 할 디자인 실수 1~3개"),
+    }),
+  ),
+  confidence: Score,
+});
+export type DesignOutput = z.infer<typeof DesignOutputSchema>;
+
 export const MeetingTurnSchema = z.object({
   opinion: z.string().describe("자신의 조사/분석 결과에 근거한 의견 (3~5문장)"),
   key_points: z.array(z.string()),

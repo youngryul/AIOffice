@@ -7,6 +7,8 @@ import { CONTENT_STATUSES, type Platform } from "@/lib/types/domain";
 import { Badge } from "@/components/ui/badge";
 import { ScoreBar } from "@/components/ui/misc";
 import { StatusSelect } from "@/components/app/status-select";
+import { DesignGuidePanel } from "@/components/app/build-design-panels";
+import { parseDesignGuide } from "@/lib/agents/build-design";
 import { formatDate } from "@/lib/utils";
 import { setContentStatus } from "../actions";
 import { PerformanceForm, ScheduleForm } from "../content-forms";
@@ -33,6 +35,7 @@ export default async function ContentDetailPage({ params }: { params: Promise<{ 
   const { data: posts } = await supabase.from("aio_content_posts").select("*").eq("content_idea_id", id).eq("company_id", companyId).order("recorded_at", { ascending: false });
   const body = (c.body ?? {}) as ContentBody;
   const trend = c.trends as { id: string; name: string } | null;
+  const designGuide = parseDesignGuide(c.design_guide);
 
   const scores = [
     ["트렌드", c.score_trend],
@@ -151,6 +154,8 @@ export default async function ContentDetailPage({ params }: { params: Promise<{ 
           </div>
         </section>
       </div>
+
+      {designGuide ? <DesignGuidePanel guide={designGuide} /> : null}
 
       <section className="grid gap-4 rounded-xl border bg-card p-5">
         <h2 className="text-sm font-semibold">성과 기록</h2>

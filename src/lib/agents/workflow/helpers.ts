@@ -23,6 +23,10 @@ export function taskTypeForRole(role: RoleKey): TaskType {
       return "review";
     case "chief_of_staff":
       return "summary";
+    case "developer":
+      return "engineering";
+    case "designer":
+      return "design";
   }
 }
 

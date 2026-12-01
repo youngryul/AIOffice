@@ -11,6 +11,7 @@ import { researchStage } from "./stages/research";
 import { teamReviewStage } from "./stages/teamReview";
 import { analysisStage } from "./stages/analysis";
 import { contentStage } from "./stages/content";
+import { buildDesignStage } from "./stages/buildDesign";
 import { executiveMeetingStage } from "./stages/executiveMeeting";
 import { executiveSummaryStage } from "./stages/executiveSummary";
 
@@ -26,6 +27,7 @@ const STAGE_HANDLERS: Record<ActiveStage, (ctx: WorkflowContext) => Promise<void
   team_review: teamReviewStage,
   analysis: analysisStage,
   content: contentStage,
+  build_design: buildDesignStage,
   executive_meeting: executiveMeetingStage,
   executive_summary: executiveSummaryStage,
 };
@@ -37,6 +39,8 @@ export const STAGE_SCHEDULE_KEY: Record<ActiveStage, keyof WorkSchedule> = {
   team_review: "team_review",
   analysis: "content",
   content: "content",
+  // 콘텐츠 기획이 끝나면 바로 이어서 (별도 시간표 없음)
+  build_design: "content",
   executive_meeting: "executive_meeting",
   executive_summary: "ceo_report",
 };
@@ -120,23 +124,32 @@ export async function advanceRun(db: AdminSupabase, companyId: string, runId: st
     ctx = await loadWorkflowContext(db, locked);
     await STAGE_HANDLERS[stage](ctx);
 
-    const next = nextStage(stage);
-    const done = next === "done";
-    const { data } = await db
-      .from("aio_workday_runs")
-      .update({
-        stage: next,
-        stage_retry: 0,
-        locked_until: null,
-        error: null,
-        status: done ? "completed" : "running",
-        completed_at: done ? new Date().toISOString() : null,
-        stage_log: toJson([...log, { stage, status: "completed", at: new Date().toISOString(), logs: ctx.logs }]),
-      })
-      .eq("id", runId)
-      .select("*")
-      .single();
-    if (done) await setAllEmployees(db, companyId, "offline");
+    const stageLog = toJson([...log, { stage, status: "completed", at: new Date().toISOString(), logs: ctx.logs }]);
+    const moveTo = (next: WorkflowStage) =>
+      db
+        .from("aio_workday_runs")
+        .update({
+          stage: next,
+          stage_retry: 0,
+          locked_until: null,
+          error: null,
+          status: next === "done" ? "completed" : "running",
+          completed_at: next === "done" ? new Date().toISOString() : null,
+          stage_log: stageLog,
+        })
+        .eq("id", runId)
+        .select("*")
+        .single();
+    let next = nextStage(stage);
+    let { data, error } = await moveTo(next);
+    // 새로 추가된 단계를 DB 가 아직 모르면(마이그레이션 미적용 → check 제약 위반) 그 단계는 건너뛴다.
+    // 그냥 두면 Run 이 잠긴 채 같은 단계를 다시 실행해 결과가 중복된다.
+    while (error?.code === "23514" && next !== "done") {
+      console.warn(`[workflow] stage '${next}' is not in the DB yet — apply the latest migration. Skipping it.`);
+      next = nextStage(next);
+      ({ data, error } = await moveTo(next));
+    }
+    if (next === "done") await setAllEmployees(db, companyId, "offline");
     return { run: data ?? locked, advanced: true };
   } catch (err) {
     const fatal =

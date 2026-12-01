@@ -7,7 +7,7 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { ScoreBar } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 import { EMPLOYEE_STATUS_META } from "@/lib/labels";
-import type { Department, EmployeeStatus } from "@/lib/types/domain";
+import { DEPARTMENTS, type Department, type EmployeeStatus } from "@/lib/types/domain";
 import { cn, formatDateTime, formatUsd } from "@/lib/utils";
 import { CritterAvatar } from "@/components/app/critter";
 
@@ -26,14 +26,22 @@ export interface OfficeEmployee {
   usage: { costToday: number; tokensToday: number; dailyBudget: number };
 }
 
-const ROOMS: { key: Department | "meeting"; label: string; deco: string; tone: string }[] = [
-  { key: "executive", label: "CEO실", deco: "👑", tone: "bg-[oklch(0.96_0.03_300)] dark:bg-[oklch(0.27_0.04_300)]" },
-  { key: "meeting", label: "회의실", deco: "☕", tone: "bg-[oklch(0.97_0.04_85)] dark:bg-[oklch(0.27_0.04_70)]" },
-  { key: "research", label: "리서치팀", deco: "🔭", tone: "bg-[oklch(0.96_0.03_230)] dark:bg-[oklch(0.27_0.04_240)]" },
-  { key: "content", label: "콘텐츠팀", deco: "🌷", tone: "bg-[oklch(0.96_0.03_10)] dark:bg-[oklch(0.27_0.04_10)]" },
-  { key: "strategy", label: "전략팀", deco: "🪴", tone: "bg-[oklch(0.96_0.04_150)] dark:bg-[oklch(0.27_0.04_150)]" },
-  { key: "quality", label: "품질팀", deco: "🔎", tone: "bg-[oklch(0.96_0.02_70)] dark:bg-[oklch(0.27_0.02_60)]" },
-];
+type RoomKey = Department | "meeting";
+
+/** 부서마다 방 하나 — Record 라서 부서를 추가하면 여기서 타입 오류로 알려 준다 */
+const ROOM_META: Record<RoomKey, { label: string; deco: string; tone: string }> = {
+  executive: { label: "CEO실", deco: "👑", tone: "bg-[oklch(0.96_0.03_300)] dark:bg-[oklch(0.27_0.04_300)]" },
+  meeting: { label: "회의실", deco: "☕", tone: "bg-[oklch(0.97_0.04_85)] dark:bg-[oklch(0.27_0.04_70)]" },
+  research: { label: "리서치팀", deco: "🔭", tone: "bg-[oklch(0.96_0.03_230)] dark:bg-[oklch(0.27_0.04_240)]" },
+  content: { label: "콘텐츠팀", deco: "🌷", tone: "bg-[oklch(0.96_0.03_10)] dark:bg-[oklch(0.27_0.04_10)]" },
+  strategy: { label: "전략팀", deco: "🪴", tone: "bg-[oklch(0.96_0.04_150)] dark:bg-[oklch(0.27_0.04_150)]" },
+  quality: { label: "품질팀", deco: "🔎", tone: "bg-[oklch(0.96_0.02_70)] dark:bg-[oklch(0.27_0.02_60)]" },
+  engineering: { label: "개발팀", deco: "💻", tone: "bg-[oklch(0.96_0.03_190)] dark:bg-[oklch(0.27_0.04_200)]" },
+  design: { label: "디자인팀", deco: "🖌️", tone: "bg-[oklch(0.96_0.035_340)] dark:bg-[oklch(0.27_0.04_340)]" },
+};
+// 보기 좋은 순서 + 혹시 빠진 부서는 뒤에 붙인다
+const ROOM_ORDER: RoomKey[] = [...new Set<RoomKey>(["executive", "meeting", "research", "content", "strategy", "quality", ...DEPARTMENTS])];
+const ROOMS = ROOM_ORDER.map((key) => ({ key, ...ROOM_META[key] }));
 
 const ANIMATION: Record<EmployeeStatus, string> = {
   working: "animate-typing",
@@ -77,7 +85,7 @@ export function OfficeView({ employees: initial, live }: { employees: OfficeEmpl
     return () => clearInterval(timer);
   }, [live]);
 
-  const roomOf = (e: OfficeEmployee): Department | "meeting" => (e.status === "meeting" ? "meeting" : e.department);
+  const roomOf = (e: OfficeEmployee): RoomKey => (e.status === "meeting" ? "meeting" : e.department);
   const rooms = ROOMS.filter((r) => r.key === "meeting" || r.key === "executive" || employees.some((e) => e.department === r.key));
 
   return (

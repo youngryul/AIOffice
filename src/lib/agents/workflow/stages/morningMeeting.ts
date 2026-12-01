@@ -29,6 +29,10 @@ function defaultAssignment(e: AgentEmployee, keywords: string[]) {
       return { title: "브랜드 포지셔닝 점검", description: "오늘 트렌드가 브랜드 방향과 맞는지 점검한다.", keywords: [] };
     case "fact_checker":
       return { title: "리서치 결과 팩트체크", description: "리서처 Finding 의 출처/날짜/수치를 검증한다.", keywords: [] };
+    case "developer":
+      return { title: "사업 기회 기술 검토 · MVP 설계", description: "오늘 나온 사업 기회를 실제로 만들 수 있는지 검토하고 MVP 범위와 개발 기간을 정한다.", keywords: [] };
+    case "designer":
+      return { title: "오늘 콘텐츠 디자인 가이드 작성", description: "오늘 기획된 콘텐츠의 컬러 · 레이아웃 · 썸네일 · 이미지 프롬프트를 정한다.", keywords: [] };
     default:
       return { title: `${role.title} 정기 업무`, description: role.description, keywords: [] };
   }
