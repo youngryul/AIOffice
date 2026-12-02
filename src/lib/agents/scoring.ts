@@ -96,6 +96,39 @@ export function overallPerformance(p: PerformanceInput): number {
   );
 }
 
+/**
+ * 해고 기준
+ *  - 유효 경고가 maxWarnings 회 쌓이면 해고
+ *  - 종합 성과가 minOverall 미만이면 해고. 단, 판단할 만큼 데이터가 있을 때만
+ *    (끝난 업무 minFinishedTasks 건 이상 + 입사 · 재고용 후 minTenureDays 일 경과)
+ */
+export const FIRING_RULES = {
+  maxWarnings: 3,
+  minOverall: 30,
+  minFinishedTasks: 5,
+  minTenureDays: 7,
+} as const;
+
+export type FiringCause = "warnings" | "low_score";
+
+export function firingCause(params: {
+  activeWarnings: number;
+  overall?: number;
+  finishedTasks?: number;
+  tenureDays?: number;
+}): FiringCause | null {
+  if (params.activeWarnings >= FIRING_RULES.maxWarnings) return "warnings";
+  if (
+    params.overall !== undefined &&
+    params.overall < FIRING_RULES.minOverall &&
+    (params.finishedTasks ?? 0) >= FIRING_RULES.minFinishedTasks &&
+    (params.tenureDays ?? 0) >= FIRING_RULES.minTenureDays
+  ) {
+    return "low_score";
+  }
+  return null;
+}
+
 /** 승진 후보 기준 */
 export const PROMOTION_RULES = {
   minOverall: 75,

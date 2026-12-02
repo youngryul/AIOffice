@@ -1,6 +1,7 @@
 import "server-only";
 import type { AdminSupabase } from "@/lib/supabase/admin";
 import { isPromotionCandidate, overallPerformance, score100 } from "@/lib/agents/scoring";
+import { enforceFiringRules } from "./discipline";
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
@@ -11,7 +12,7 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
 export async function recomputeEmployeePerformance(db: AdminSupabase, companyId: string, employeeId: string, today: string) {
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const [{ data: emp }, results, tasks, approvals, trends, opps, contents, prevRating] = await Promise.all([
-    db.from("aio_employees").select("level, role").eq("id", employeeId).eq("company_id", companyId).single(),
+    db.from("aio_employees").select("level, role, is_active, hired_at").eq("id", employeeId).eq("company_id", companyId).single(),
     db.from("aio_task_results").select("stage, review_status, confidence").eq("company_id", companyId).eq("employee_id", employeeId).gte("created_at", since),
     db.from("aio_tasks").select("status").eq("company_id", companyId).eq("assigned_employee", employeeId).gte("created_at", since),
     db.from("aio_approvals").select("status").eq("company_id", companyId).eq("employee_id", employeeId).neq("status", "PENDING").gte("created_at", since),
@@ -92,4 +93,9 @@ export async function recomputeEmployeePerformance(db: AdminSupabase, companyId:
     })
     .eq("id", employeeId)
     .eq("company_id", companyId);
+
+  // 성과가 지나치게 낮거나 경고가 쌓였으면 해고 (재직 중인 직원만)
+  if (emp.is_active) {
+    await enforceFiringRules(db, { companyId, employeeId, overall, finishedTasks: finished.length, hiredAt: emp.hired_at });
+  }
 }

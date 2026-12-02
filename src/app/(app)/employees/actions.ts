@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireCompany } from "@/lib/services/session";
 import { buildEmployeeRow } from "@/lib/services/employees";
+import { dismissEmployee, firedReasonText, issueWarning } from "@/lib/services/discipline";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { POSITION_CONFIG, nextPosition } from "@/lib/agents/positions";
 import { dateInTz } from "@/lib/time";
 import { toJson } from "@/lib/supabase/json";
@@ -91,20 +93,62 @@ export async function updateCustomRole(employeeId: string, _prev: ActionState, f
 }
 
 export async function fireEmployee(employeeId: string) {
-  const { supabase, companyId } = await requireCompany();
-  await supabase
-    .from("aio_employees")
-    .update({ is_active: false, fired_at: new Date().toISOString(), status: "offline" })
-    .eq("id", employeeId)
-    .eq("company_id", companyId);
+  const { companyId } = await requireCompany();
+  await dismissEmployee(createAdminClient(), companyId, employeeId, firedReasonText("ceo"));
   revalidatePath("/", "layout");
   redirect("/employees");
 }
 
+/** 재고용: 새로 입사한 것으로 보고 입사일 · 해고 사유 · 유효 경고를 초기화한다 */
 export async function rehireEmployee(employeeId: string) {
-  const { supabase, companyId } = await requireCompany();
-  await supabase.from("aio_employees").update({ is_active: true, fired_at: null }).eq("id", employeeId).eq("company_id", companyId);
+  const { companyId } = await requireCompany();
+  const db = createAdminClient();
+  const now = new Date().toISOString();
+  const { error } = await db
+    .from("aio_employees")
+    .update({ is_active: true, fired_at: null, fired_reason: null, hired_at: now })
+    .eq("id", employeeId)
+    .eq("company_id", companyId);
+  // fired_reason 컬럼이 아직 없으면(마이그레이션 전) 예전처럼 복귀만
+  if (error?.code === "PGRST204") await db.from("aio_employees").update({ is_active: true, fired_at: null, hired_at: now }).eq("id", employeeId).eq("company_id", companyId);
+  await db.from("aio_employee_warnings").update({ revoked_at: now }).eq("company_id", companyId).eq("employee_id", employeeId).is("revoked_at", null);
   revalidatePath("/", "layout");
+}
+
+export interface WarningActionState extends ActionState {
+  /** 경고 누적으로 해고됨 */
+  fired?: boolean;
+  activeWarnings?: number;
+}
+
+/** CEO 경고 — 유효 경고가 3회가 되면 자동 해고 */
+export async function warnEmployee(employeeId: string, _prev: WarningActionState, formData: FormData): Promise<WarningActionState> {
+  const { companyId } = await requireCompany();
+  const reason = z.string().trim().min(2, "경고 사유를 2자 이상 적어 주세요.").max(500).safeParse(formData.get("reason"));
+  if (!reason.success) return { error: reason.error.issues[0]?.message };
+  const db = createAdminClient();
+  const { data: emp } = await db.from("aio_employees").select("is_active").eq("id", employeeId).eq("company_id", companyId).maybeSingle();
+  if (!emp?.is_active) return { error: "재직 중인 직원에게만 경고할 수 있어요." };
+  try {
+    const result = await issueWarning(db, { companyId, employeeId, reason: reason.data, source: "ceo" });
+    revalidatePath("/", "layout");
+    return { ok: true, ...result };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "경고 저장 실패" };
+  }
+}
+
+/** 경고 철회 */
+export async function revokeWarning(employeeId: string, warningId: string) {
+  const { companyId } = await requireCompany();
+  await createAdminClient()
+    .from("aio_employee_warnings")
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("id", warningId)
+    .eq("employee_id", employeeId)
+    .eq("company_id", companyId)
+    .is("revoked_at", null);
+  revalidatePath(`/employees/${employeeId}`);
 }
 
 const SettingsSchema = z.object({

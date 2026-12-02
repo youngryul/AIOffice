@@ -10,15 +10,15 @@ import { resolveEmployeeTools } from "@/lib/tools";
 import { CUSTOM_ROLE_DEPARTMENTS, CUSTOM_ROLE_EMOJIS, parseCustomRole, parseCustomWork, roleTitleOf } from "@/lib/agents/custom-role";
 import { TOOL_LABELS } from "@/lib/tools/types";
 import { EMPLOYEE_STATUS_META, TASK_STATUS_LABELS } from "@/lib/labels";
-import { PROMOTION_RULES } from "@/lib/agents/scoring";
+import { FIRING_RULES, PROMOTION_RULES } from "@/lib/agents/scoring";
 import type { Department, EmployeeStatus, Position, RoleKey, TaskStatus } from "@/lib/types/domain";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScoreBar } from "@/components/ui/misc";
 import { formatDateTime, formatUsd } from "@/lib/utils";
 import { daysAgoIso, startOfDayInTz } from "@/lib/time";
-import { fireEmployee, promoteEmployee } from "../actions";
-import { EmployeeSettingsForm, RatingForm } from "./settings-form";
+import { fireEmployee, promoteEmployee, revokeWarning } from "../actions";
+import { EmployeeSettingsForm, RatingForm, WarningForm } from "./settings-form";
 import { CustomRoleForm } from "./custom-role-form";
 import { parseOvertime } from "@/lib/agents/prompts/overtime";
 
@@ -75,6 +75,15 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
     .eq("stage", "overtime")
     .order("created_at", { ascending: false })
     .limit(5);
+  // 경고 내역 (마이그레이션 전이면 테이블이 없어 data 가 null → 빈 목록)
+  const { data: warnings } = await supabase
+    .from("aio_employee_warnings")
+    .select("id, reason, source, revoked_at, created_at")
+    .eq("company_id", companyId)
+    .eq("employee_id", id)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  const activeWarnings = (warnings ?? []).filter((w) => !w.revoked_at).length;
   const meta = EMPLOYEE_STATUS_META[e.status as EmployeeStatus];
   const tokensToday = (usageToday ?? []).reduce((s, u) => s + u.input_tokens + u.output_tokens, 0);
   const costToday = (usageToday ?? []).reduce((s, u) => s + Number(u.estimated_cost), 0);
@@ -108,9 +117,15 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
             <span className={`rounded-full px-2.5 py-0.5 text-xs ${meta.tone}`}>
               {meta.emoji} {meta.label}
             </span>
-            {!e.is_active ? <Badge variant="danger">퇴사</Badge> : null}
+            {!e.is_active ? <Badge variant="danger">퇴사{e.fired_reason ? ` · ${e.fired_reason}` : ""}</Badge> : null}
+            {e.is_active && activeWarnings ? (
+              <Badge variant={activeWarnings >= FIRING_RULES.maxWarnings - 1 ? "danger" : "warning"}>
+                ⚠️ 경고 {activeWarnings}/{FIRING_RULES.maxWarnings}
+              </Badge>
+            ) : null}
             {e.promotion_candidate ? <Badge variant="success">승진 후보</Badge> : null}
           </div>
+          {!e.is_active && e.fired_at ? <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(e.fired_at)} 해고</p> : null}
         </div>
         {e.is_active ? (
           <div className="flex gap-2">
@@ -324,6 +339,43 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
           )}
         </section>
       </div>
+
+      <section className="grid gap-3 rounded-xl border bg-card p-5" aria-label="경고">
+        <div>
+          <h2 className="text-sm font-semibold">
+            ⚠️ 경고 <span className="tabular-nums">{activeWarnings}/{FIRING_RULES.maxWarnings}</span>
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            해고 기준: 유효 경고 {FIRING_RULES.maxWarnings}회 누적, 또는 종합 성과 {FIRING_RULES.minOverall}점 미만 (최근 30일 끝난 업무 {FIRING_RULES.minFinishedTasks}건 이상 ·
+            입사 {FIRING_RULES.minTenureDays}일 이후부터 판정). 성과는 매일 업무가 끝날 때 다시 계산돼요.
+          </p>
+        </div>
+        {e.is_active ? <WarningForm employeeId={e.id} activeWarnings={activeWarnings} maxWarnings={FIRING_RULES.maxWarnings} /> : null}
+        {warnings?.length ? (
+          <ul className="grid gap-2">
+            {warnings.map((w) => (
+              <li key={w.id} className={`flex items-start justify-between gap-2 rounded-lg bg-muted/60 p-3 text-sm ${w.revoked_at ? "opacity-50" : ""}`}>
+                <div className="grid gap-0.5">
+                  <p className={w.revoked_at ? "line-through" : ""}>{w.reason}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatDateTime(w.created_at)} · {w.source === "system" ? "시스템" : "CEO"}
+                    {w.revoked_at ? ` · 철회됨 (${formatDateTime(w.revoked_at)})` : ""}
+                  </p>
+                </div>
+                {e.is_active && !w.revoked_at ? (
+                  <form action={revokeWarning.bind(null, e.id, w.id)}>
+                    <Button size="sm" variant="ghost">
+                      철회
+                    </Button>
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">받은 경고가 없습니다.</p>
+        )}
+      </section>
 
       <section className="grid gap-2 rounded-xl border bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

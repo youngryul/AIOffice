@@ -4,6 +4,7 @@ import { requireCompany } from "@/lib/services/session";
 import { ROLE_CATALOG, DEPARTMENT_LABELS } from "@/lib/agents/roles";
 import { POSITION_CONFIG } from "@/lib/agents/positions";
 import { EMPLOYEE_STATUS_META } from "@/lib/labels";
+import { FIRING_RULES } from "@/lib/agents/scoring";
 import { CUSTOM_ROLE_DEPARTMENTS, CUSTOM_ROLE_EMOJIS, CUSTOM_ROLE_EXAMPLES, parseCustomRole, roleTitleOf } from "@/lib/agents/custom-role";
 import type { Department, EmployeeStatus, Position } from "@/lib/types/domain";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,10 @@ export default async function EmployeesPage() {
   const { data: employees } = await supabase.from("aio_employees").select("*").eq("company_id", companyId).order("level", { ascending: false });
   const active = (employees ?? []).filter((e) => e.is_active);
   const former = (employees ?? []).filter((e) => !e.is_active);
+  // 유효 경고 수 (마이그레이션 전이면 테이블이 없어 data 가 null → 모두 0)
+  const { data: warningRows } = await supabase.from("aio_employee_warnings").select("employee_id").eq("company_id", companyId).is("revoked_at", null);
+  const warningCount = new Map<string, number>();
+  for (const w of warningRows ?? []) warningCount.set(w.employee_id, (warningCount.get(w.employee_id) ?? 0) + 1);
 
   // "눌러서 채우기": 이 회사에서 전에 만든 직무를 먼저, 그다음 예시 직무 (직무명 중복 제거)
   const madeBefore: CustomRoleTemplate[] = (employees ?? []).flatMap((e) => {
@@ -64,6 +69,11 @@ export default async function EmployeesPage() {
                   </p>
                 </div>
                 {e.promotion_candidate ? <Badge variant="success">승진 후보</Badge> : null}
+                {warningCount.get(e.id) ? (
+                  <Badge variant={warningCount.get(e.id)! >= FIRING_RULES.maxWarnings - 1 ? "danger" : "warning"}>
+                    ⚠️ {warningCount.get(e.id)}/{FIRING_RULES.maxWarnings}
+                  </Badge>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-1.5 text-xs">
                 <Badge variant="outline">{POSITION_CONFIG[e.position as Position].label}</Badge>
@@ -94,7 +104,11 @@ export default async function EmployeesPage() {
             {former.map((e) => (
               <li key={e.id} className="flex items-center justify-between px-4 py-2 text-sm">
                 <span className="flex items-center gap-2">
-                  <CritterAvatar role={e.role} avatar={e.avatar} status="offline" size="sm" className="grayscale" /> {e.name} · {roleTitleOf(e)}
+                  <CritterAvatar role={e.role} avatar={e.avatar} status="offline" size="sm" className="grayscale" />
+                  <Link href={`/employees/${e.id}`} className="hover:underline">
+                    {e.name} · {roleTitleOf(e)}
+                  </Link>
+                  {e.fired_reason ? <Badge variant="danger">{e.fired_reason}</Badge> : null}
                 </span>
                 <form action={rehireEmployee.bind(null, e.id)}>
                   <Button size="sm" variant="outline">

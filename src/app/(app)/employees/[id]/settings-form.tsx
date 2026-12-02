@@ -5,7 +5,33 @@ import { toast } from "sonner";
 import { Field, Input, Textarea } from "@/components/ui/form-controls";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/app/submit-button";
-import { rateEmployee, updateEmployeeSettings, type ActionState } from "../actions";
+import { rateEmployee, updateEmployeeSettings, warnEmployee, type ActionState, type WarningActionState } from "../actions";
+
+/** CEO 경고 — 경고가 maxWarnings 회 쌓이면 자동 해고된다 */
+export function WarningForm({ employeeId, activeWarnings, maxWarnings }: { employeeId: string; activeWarnings: number; maxWarnings: number }) {
+  const [state, action] = useActionState<WarningActionState, FormData>(warnEmployee.bind(null, employeeId), {});
+  const last = activeWarnings === maxWarnings - 1;
+  useEffect(() => {
+    if (state.error) toast.error(state.error);
+    else if (state.fired) toast.error(`경고 ${maxWarnings}회 누적으로 해고되었습니다.`);
+    else if (state.ok) toast.success(`경고를 주었습니다. (${state.activeWarnings}/${maxWarnings})`);
+  }, [state, maxWarnings]);
+  return (
+    <form
+      action={action}
+      className="grid gap-2"
+      onSubmit={(e) => {
+        if (last && !confirm(`이번이 ${maxWarnings}번째 경고입니다. 경고를 주면 즉시 해고됩니다. 계속할까요?`)) e.preventDefault();
+      }}
+    >
+      {/* 폼 액션이 끝나면 React 가 비제어 입력을 자동으로 비운다 */}
+      <Textarea name="reason" placeholder="경고 사유 (예: 마감 3회 연속 지연)" className="min-h-14" required />
+      <SubmitButton size="sm" variant={last ? "destructive" : "outline"} className="w-fit">
+        {last ? "마지막 경고 (해고)" : "경고 주기"}
+      </SubmitButton>
+    </form>
+  );
+}
 
 interface EmployeeSettings {
   id: string;
