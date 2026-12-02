@@ -1,4 +1,5 @@
 import "server-only";
+import { isSupportRole } from "@/lib/agents/roles";
 import { OvertimeDecisionSchema, OvertimeWorkSchema } from "@/lib/agents/schemas";
 import {
   collectLeftovers,
@@ -12,6 +13,8 @@ import { parseActionItems } from "@/lib/agents/prompts/team-chat";
 import { resolveSchedule } from "@/lib/schedule";
 import { isMissingTableError } from "@/lib/services/reviews";
 import { errorMessage } from "@/lib/ai/errors";
+import { adjustCondition } from "@/lib/services/condition";
+import { CONDITION_DELTAS } from "@/lib/agents/condition";
 import { toJson } from "@/lib/supabase/json";
 import type { AgentEmployee } from "../../agent";
 import type { WorkflowContext } from "../context";
@@ -23,7 +26,7 @@ import { runLimited, taskTypeForRole, updateTask } from "../helpers";
  * 야근하지 않거나 다 못 한 오늘 업무는 내일 아침 회의로 넘긴다 (run_id 를 비우면 아침 회의가 편입한다).
  */
 export async function overtimeStage(ctx: WorkflowContext) {
-  const workers = ctx.employees.filter((e) => e.role !== "chief_of_staff");
+  const workers = ctx.employees.filter((e) => !isSupportRole(e.role));
   const [{ data: tasks, error }, chats, { data: settings }] = await Promise.all([
     ctx.db
       .from("aio_tasks")
@@ -46,6 +49,7 @@ export async function overtimeStage(ctx: WorkflowContext) {
   await Promise.all(onTime.map((e) => e.setStatus("offline", null)));
   if (!people.length) {
     ctx.log("🏠 남은 일이 없어 모두 정시 퇴근했어요.");
+    await applyOvertimeCondition(ctx, workers, new Set());
     return;
   }
 
@@ -102,6 +106,16 @@ export async function overtimeStage(ctx: WorkflowContext) {
     await ctx.db.from("aio_tasks").update({ run_id: null, status: "TODO" }).in("id", carry).eq("company_id", ctx.company.id);
     ctx.log(`📥 끝내지 못한 업무 ${carry.length}개를 내일 아침 회의로 넘겼어요.`);
   }
+  await applyOvertimeCondition(ctx, workers, new Set(stayers.map((d) => d.e.id)));
+}
+
+/** 야근한 직원은 체력이 깎이고, 정시 퇴근한 직원은 조금 회복한다 */
+async function applyOvertimeCondition(ctx: WorkflowContext, workers: AgentEmployee[], stayed: Set<string>) {
+  await adjustCondition(
+    ctx.db,
+    ctx.company.id,
+    workers.map((e) => ({ employeeId: e.id, delta: stayed.has(e.id) ? CONDITION_DELTAS.overtime : CONDITION_DELTAS.onTime })),
+  );
 }
 
 /** 남은 일 하나를 야근으로 처리. 끝냈으면 그 업무 id 를 돌려준다 */

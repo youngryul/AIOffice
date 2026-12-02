@@ -415,3 +415,20 @@ export const SmallTalkTurnSchema = z.object({
   vibe: z.enum(["good", "neutral", "awkward"]).describe("지금까지 이 대화와 상대들이 나에게 어떻게 느껴지는지: 즐거움 good / 그냥 그럼 neutral / 불편 · 어색 awkward"),
 });
 export type SmallTalkTurn = z.infer<typeof SmallTalkTurnSchema>;
+
+/** 주간 인사 보고서 — 인사팀장이 쓰고, 제안은 CEO 결재로 올라간다 */
+export const HrReportSchema = z.object({
+  summary: z.string().describe("이번 주 직원 상태 총평 2~4문장. 기록에 있는 숫자 · 사실만 근거로 쓴다"),
+  proposals: z
+    .array(
+      z.object({
+        kind: z.enum(["leave", "event"]).describe("leave: 한 직원에게 연차 1일 / event: 회사 행사"),
+        employee_index: z.number().describe("leave 면 직원 목록 번호, event 면 -1"),
+        event_kind: z.enum(["dinner", "quiz", "workshop", "mvp", "none"]).describe("event 면 행사 종류, leave 면 none"),
+        title: z.string().describe("결재 안건 제목 (25자 내외)"),
+        reason: z.string().describe("왜 필요한지 근거 1~2문장 (CEO 에게 보이는 말)"),
+      }),
+    )
+    .describe("CEO 에게 올릴 제안 0~3개. 꼭 필요할 때만"),
+});
+export type HrReport = z.infer<typeof HrReportSchema>;

@@ -4,6 +4,7 @@ import { customRolePrompt, parseCustomRole } from "@/lib/agents/custom-role";
 import type { Position, RoleKey } from "@/lib/types/domain";
 import { ROLE_PROMPTS } from "./roles";
 import { SAFETY_RULES } from "./safety";
+import { conditionPrompt } from "../condition";
 
 export interface PromptEmployee {
   name: string;
@@ -17,6 +18,9 @@ export interface PromptEmployee {
   growth_focus?: string | null;
   /** role = 'custom' 일 때 CEO 가 정의한 직무 (aio_employees.custom_role) */
   custom_role?: unknown;
+  /** 체력 · 사기 (0~100, 컨디션 컬럼이 없으면 undefined) */
+  stamina?: number;
+  morale?: number;
 }
 
 /** [역할] 블록 — 직접 만든 직무면 CEO 의 직무 정의 + 공통 규칙 */
@@ -47,6 +51,7 @@ export function buildInstructions(employee: PromptEmployee, today: string, daily
     employee.specialty.length ? `[전문 분야] ${employee.specialty.join(", ")}` : null,
     employee.interests.length ? `[CEO 가 지정한 관심 분야] ${employee.interests.join(", ")}` : null,
     employee.personality ? `[업무 성향] ${employee.personality} (단, 캐릭터성보다 업무 정확성이 우선이다)` : null,
+    conditionPrompt({ stamina: employee.stamina, morale: employee.morale }),
     employee.growth_focus ? `[주간 성과 면담에서 CEO 와 합의한 개선 지침 — 이번 주 모든 업무에 반영한다]\n${employee.growth_focus}` : null,
     daily.ceoDirective ?? null,
     employee.system_prompt ? `[CEO 추가 지시]\n${employee.system_prompt}` : null,

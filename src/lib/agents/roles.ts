@@ -179,6 +179,20 @@ export const ROLE_CATALOG: Record<RoleKey, RoleDefinition> = {
     tools: ["companyContext", "memory", "projectContext", "trendSearch", "database"],
     mvpDefault: false,
   },
+  hr_manager: {
+    key: "hr_manager",
+    title: "인사팀장 (HR Manager)",
+    defaultName: "한다온",
+    avatar: "🤝",
+    department: "operations",
+    defaultPosition: "senior",
+    description: "직원의 컨디션 · 사기 · 관계를 살피고, 주간 인사 보고서로 연차와 회사 행사를 제안한다",
+    duties: ["주간 인사 보고서", "번아웃 · 퇴사 위험 직원 파악", "관계 갈등 파악", "연차 · 행사 제안", "업무 쏠림 조언"],
+    specialty: ["조직 문화", "직원 복지", "갈등 조정", "행사 기획"],
+    personality: "다정하지만 단호하다. 숫자로 상태를 보고, 사람에게는 따뜻하게 말한다.",
+    tools: ["companyContext", "memory", "database"],
+    mvpDefault: false,
+  },
 };
 
 export const MVP_ROLES: RoleKey[] = (Object.values(ROLE_CATALOG) as RoleDefinition[])
@@ -197,3 +211,7 @@ export const DEPARTMENT_LABELS: Record<Department, string> = {
   design: "디자인팀",
   operations: "운영팀",
 };
+
+/** 업무 사이클에서 업무를 배정받지 않는 지원 직무 (사담 · 행사에는 참여한다) */
+export const SUPPORT_ROLES: RoleKey[] = ["chief_of_staff", "hr_manager"];
+export const isSupportRole = (role: string): boolean => (SUPPORT_ROLES as string[]).includes(role);

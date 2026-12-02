@@ -31,6 +31,9 @@ export const STAGE_SCHEDULE_KEY: Record<ActiveStage, keyof WorkSchedule> = {
   executive_summary: "ceo_report",
   // 퇴근 시간에 남은 일이 있는 직원만 야근
   overtime: "end",
+  // 퇴근 후 회사 행사 (회식 등), 이어서 하루 컨디션 정리 · 주간 인사 보고
+  company_event: "end",
+  hr_review: "end",
 };
 
 /** REAL MODE: 이 단계를 실행할 시각 (HH:MM) */

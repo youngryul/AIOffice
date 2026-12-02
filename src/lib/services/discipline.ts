@@ -2,6 +2,8 @@ import "server-only";
 import type { AdminSupabase } from "@/lib/supabase/admin";
 import { FIRING_RULES, firingCause, type FiringCause } from "@/lib/agents/scoring";
 import { isMissingTableError } from "@/lib/services/reviews";
+import { CONDITION_DELTAS } from "@/lib/agents/condition";
+import { adjustCondition, applyDepartureMorale } from "@/lib/services/condition";
 
 /** 해고 사유 문구 (aio_employees.fired_reason 에 저장) */
 export function firedReasonText(cause: FiringCause | "ceo", detail?: { overall?: number }): string {
@@ -31,7 +33,7 @@ export async function countActiveWarnings(db: AdminSupabase, companyId: string, 
  * 직원을 해고 처리한다: 비활성 · 퇴근 상태 · 해고 사유 기록 + 회사 기억에 결정 남기기.
  * 이미 퇴사한 직원이면 아무것도 하지 않고 false.
  */
-export async function dismissEmployee(db: AdminSupabase, companyId: string, employeeId: string, reason: string): Promise<boolean> {
+export async function dismissEmployee(db: AdminSupabase, companyId: string, employeeId: string, reason: string, opts: { resigned?: boolean } = {}): Promise<boolean> {
   const { data: emp } = await db.from("aio_employees").select("name, is_active").eq("id", employeeId).eq("company_id", companyId).maybeSingle();
   if (!emp?.is_active) return false;
 
@@ -44,9 +46,10 @@ export async function dismissEmployee(db: AdminSupabase, companyId: string, empl
   await db.from("aio_company_memory").insert({
     company_id: companyId,
     category: "past_decisions",
-    content: `${emp.name} 을(를) 해고함 — ${reason}`,
+    content: opts.resigned ? `${emp.name} 이(가) 스스로 퇴사함 — ${reason}` : `${emp.name} 을(를) 해고함 — ${reason}`,
     source: "ceo",
   });
+  await applyDepartureMorale(db, companyId, employeeId, emp.name);
   return true;
 }
 
@@ -70,6 +73,7 @@ export async function issueWarning(
   const activeWarnings = await countActiveWarnings(db, companyId, employeeId);
   const cause = firingCause({ activeWarnings });
   const fired = cause ? await dismissEmployee(db, companyId, employeeId, firedReasonText(cause)) : false;
+  if (!fired) await adjustCondition(db, companyId, [{ employeeId, delta: CONDITION_DELTAS.warning }]);
   return { activeWarnings, fired };
 }
 

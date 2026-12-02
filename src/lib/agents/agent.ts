@@ -201,6 +201,8 @@ export class AgentEmployee {
           system_prompt: this.row.system_prompt,
           growth_focus: this.row.growth_focus,
           custom_role: this.row.custom_role,
+          stamina: this.row.stamina,
+          morale: this.row.morale,
         },
         this.today,
         { ceoDirective },

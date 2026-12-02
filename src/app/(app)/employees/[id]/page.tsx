@@ -16,12 +16,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScoreBar } from "@/components/ui/misc";
 import { cn, formatDateTime, formatUsd } from "@/lib/utils";
-import { daysAgoIso, startOfDayInTz } from "@/lib/time";
+import { dateInTz, daysAgoIso, startOfDayInTz } from "@/lib/time";
 import { fireEmployee, promoteEmployee, revokeWarning } from "../actions";
 import { EmployeeSettingsForm, RatingForm, WarningForm } from "./settings-form";
 import { CustomRoleForm } from "./custom-role-form";
 import { parseOvertime } from "@/lib/agents/prompts/overtime";
 import { affinityLabel } from "@/lib/agents/prompts/small-talk";
+import { isOnLeave, moraleLabel, staminaLabel } from "@/lib/agents/condition";
 
 export const metadata: Metadata = { title: "직원 상세" };
 
@@ -98,6 +99,16 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
     .map((r) => ({ ...r, other: (colleagues ?? []).find((c) => c.id === (r.employee_a === id ? r.employee_b : r.employee_a)) }))
     .filter((r) => r.other?.is_active)
     .sort((a, b) => b.affinity - a.affinity);
+  // 컨디션 변화 기록 (마이그레이션 전이면 빈 목록, e.stamina 는 undefined)
+  const { data: conditionLog } = await supabase
+    .from("aio_employee_condition_log")
+    .select("id, stamina_delta, morale_delta, reason, created_at")
+    .eq("company_id", companyId)
+    .eq("employee_id", id)
+    .order("created_at", { ascending: false })
+    .limit(8);
+  const hasCondition = typeof e.stamina === "number";
+  const onLeave = hasCondition && isOnLeave(e.leave_until, dateInTz(new Date(), settings?.timezone ?? "Asia/Seoul"));
   const meta = EMPLOYEE_STATUS_META[e.status as EmployeeStatus];
   const tokensToday = (usageToday ?? []).reduce((s, u) => s + u.input_tokens + u.output_tokens, 0);
   const costToday = (usageToday ?? []).reduce((s, u) => s + Number(u.estimated_cost), 0);
@@ -231,6 +242,49 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
               <p className="text-sm text-muted-foreground">아직 결과물이 없어요. 다음 업무일(개발 · 디자인 · 전문 직무 단계)에 첫 결과물을 만들어요.</p>
             )}
           </div>
+        </section>
+      ) : null}
+
+      {hasCondition ? (
+        <section className="grid gap-3 rounded-xl border bg-card p-5" aria-label="컨디션">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="font-semibold">🩺 컨디션</h2>
+              <p className="text-xs text-muted-foreground">체력이 20 이하면 다음 근무일 번아웃 연차, 사기가 10 이하면 스스로 퇴사해요. 컨디션은 업무 지시와 아침 회의 배정에 반영돼요.</p>
+            </div>
+            {e.leave_until && (onLeave || e.leave_until > dateInTz(new Date(), settings?.timezone ?? "Asia/Seoul")) ? (
+              <Badge variant="success">🏖️ {onLeave ? "연차 중" : `${e.leave_until} 연차`}{e.leave_reason ? ` · ${e.leave_reason}` : ""}</Badge>
+            ) : null}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[
+              { label: "🔋 체력", value: e.stamina, state: staminaLabel(e.stamina) },
+              { label: "😊 사기", value: e.morale, state: moraleLabel(e.morale) },
+            ].map((s) => (
+              <div key={s.label} className="grid gap-1">
+                <div className="flex justify-between text-sm">
+                  <span>{s.label}</span>
+                  <span className="tabular-nums">
+                    {s.state.emoji} {s.state.label} · <b>{s.value}</b>
+                  </span>
+                </div>
+                <ScoreBar value={s.value} />
+              </div>
+            ))}
+          </div>
+          {conditionLog?.length ? (
+            <ul className="grid gap-1 text-xs">
+              {conditionLog.map((l) => (
+                <li key={l.id} className="flex justify-between gap-2 rounded-md bg-muted/60 px-3 py-1.5">
+                  <span>{l.reason}</span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                    {l.stamina_delta ? `🔋${l.stamina_delta > 0 ? "+" : ""}${l.stamina_delta} ` : ""}
+                    {l.morale_delta ? `😊${l.morale_delta > 0 ? "+" : ""}${l.morale_delta} ` : ""}· {formatDateTime(l.created_at)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </section>
       ) : null}
 

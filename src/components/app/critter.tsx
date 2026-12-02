@@ -23,6 +23,7 @@ const MOOD_BY_STATUS: Record<EmployeeStatus, Mood> = {
   approving: "sweat",
   break: "happy",
   overtime: "sweat",
+  leave: "happy",
   offline: "sleep",
 };
 
@@ -116,6 +117,21 @@ export const CRITTERS: Record<RoleKey, CritterDef> = {
       </>
     ),
     pattern: <path d={HOOD_PATH} fill="#c9c1bb" {...line} />,
+  },
+  // 🐻 인사팀장 — 동그란 귀 곰, 가슴에 하트 배지
+  hr_manager: {
+    species: "곰",
+    body: "#f6ead9",
+    back: (
+      <>
+        <circle cx="27" cy="27" r="9" fill="#c99a6e" {...line} />
+        <circle cx="73" cy="27" r="9" fill="#c99a6e" {...line} />
+        <circle cx="27" cy="27" r="4" fill="#f3c9a8" />
+        <circle cx="73" cy="27" r="4" fill="#f3c9a8" />
+      </>
+    ),
+    pattern: <path d={HOOD_PATH} fill="#c99a6e" {...line} />,
+    front: <path d="M50 84 C44 79 41 76 41 73 C41 70.5 44 69 46.5 70.5 L50 73 L53.5 70.5 C56 69 59 70.5 59 73 C59 76 56 79 50 84 Z" fill="#f4a3b6" {...line} strokeWidth={1.8} />,
   },
   // 🐕 사업기회 분석가 — 시바 귀모자 + 넥타이
   business_analyst: {

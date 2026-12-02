@@ -1,4 +1,5 @@
 import "server-only";
+import { isSupportRole } from "@/lib/agents/roles";
 import { ChatConclusionSchema, ChatRoomProposalSchema, ChatTurnSchema, type ChatRoomProposal } from "@/lib/agents/schemas";
 import {
   MAX_CHAT_ROUNDS,
@@ -27,7 +28,7 @@ import type { WorkflowContext } from "../context";
  * 결론과 참여자별 할 일은 이후 단계(분석 · 콘텐츠 · 개발/디자인)의 업무 지시에 들어간다.
  */
 export async function teamChatStage(ctx: WorkflowContext) {
-  const workers = ctx.employees.filter((e) => e.role !== "chief_of_staff");
+  const workers = ctx.employees.filter((e) => !isSupportRole(e.role));
   if (workers.length < 2) {
     ctx.log("직원이 2명 미만이라 직원 톡방을 건너뜁니다.");
     return;

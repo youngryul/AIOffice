@@ -1,4 +1,5 @@
 import "server-only";
+import { isSupportRole } from "@/lib/agents/roles";
 import type { AdminSupabase } from "@/lib/supabase/admin";
 import { AgentEmployee } from "@/lib/agents/agent";
 import { roleTitleOf } from "@/lib/agents/custom-role";
@@ -26,7 +27,7 @@ export async function acknowledgeDirective(
     .order("created_at");
   const rows = employees ?? [];
   const cosRow = rows.find((e) => e.role === "chief_of_staff");
-  const workers = rows.filter((e) => e.role !== "chief_of_staff");
+  const workers = rows.filter((e) => !isSupportRole(e.role));
   if (!cosRow || !workers.length) return { cosId: cosRow?.id ?? null, reply: FALLBACK_REPLY, notes: [] };
 
   try {

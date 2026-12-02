@@ -6,6 +6,7 @@ import { dateInTz } from "@/lib/time";
 import type { RoleKey } from "@/lib/types/domain";
 import { AgentEmployee } from "../agent";
 import { POSITION_CONFIG } from "../positions";
+import { isOnLeave } from "../condition";
 
 export type RunRow = Tables<"aio_workday_runs">;
 
@@ -36,7 +37,8 @@ export async function loadWorkflowContext(db: AdminSupabase, run: RunRow): Promi
   if (error) throw new Error(`직원 목록 조회 실패: ${error.message}`);
 
   const today = dateInTz(new Date(), company.timezone);
-  const employees = (rows ?? []).map((r) => new AgentEmployee(r, db, company, run.id, today));
+  // 연차 중인 직원은 오늘 업무 사이클에 참여하지 않는다 (컨디션 컬럼이 없으면 leave_until 이 undefined)
+  const employees = (rows ?? []).filter((r) => !isOnLeave(r.leave_until, today)).map((r) => new AgentEmployee(r, db, company, run.id, today));
   const logs: string[] = [];
 
   const sortedByLevel = [...employees].sort(

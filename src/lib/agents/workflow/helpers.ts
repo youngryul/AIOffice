@@ -27,6 +27,8 @@ export function taskTypeForRole(role: RoleKey): TaskType {
       return "engineering";
     case "designer":
       return "design";
+    case "hr_manager":
+      return "summary";
     case "custom":
       return "custom";
   }

@@ -1,4 +1,5 @@
 import "server-only";
+import { isSupportRole } from "@/lib/agents/roles";
 import type { CompanySession } from "@/lib/services/session";
 import { isMissingTableError } from "@/lib/services/reviews";
 import { parseTeamNotes } from "@/lib/agents/prompts/directive";
@@ -123,7 +124,7 @@ export async function loadMorningBriefing(session: CompanySession): Promise<Morn
     workMode: settings.work_mode,
     runToday: !runStatus ? "none" : runStatus === "running" ? "running" : runStatus === "completed" ? "completed" : "stopped",
     chief: chiefRow ? person(chiefRow) : null,
-    employees: employeeRows.filter((e) => e.role !== "chief_of_staff").map(person),
+    employees: employeeRows.filter((e) => !isSupportRole(e.role)).map(person),
     todos: todos.slice(0, BRIEFING_TODO_LIMIT),
     todoCount: todosRes.error ? 0 : (todosRes.count ?? todos.length),
     pendingApprovals: approvalsRes.count ?? 0,

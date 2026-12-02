@@ -20,12 +20,14 @@ export const ROLES = [
   "fact_checker",
   "developer",
   "designer",
+  /** 인사팀장 — 직원 컨디션 · 복지 · 행사 담당 (업무 사이클 밖의 지원 직무) */
+  "hr_manager",
   /** CEO 가 직접 만든 직무 — 정의는 aio_employees.custom_role */
   "custom",
 ] as const;
 export type RoleKey = (typeof ROLES)[number];
 
-export const EMPLOYEE_STATUSES = ["working", "researching", "writing", "meeting", "approving", "break", "overtime", "offline"] as const;
+export const EMPLOYEE_STATUSES = ["working", "researching", "writing", "meeting", "approving", "break", "overtime", "leave", "offline"] as const;
 export type EmployeeStatus = (typeof EMPLOYEE_STATUSES)[number];
 
 export const TASK_STATUSES = ["TODO", "WORKING", "REVIEW", "MEETING", "APPROVAL", "APPROVED", "REJECTED", "DONE", "FAILED"] as const;
@@ -37,7 +39,7 @@ export type Priority = (typeof PRIORITIES)[number];
 export const APPROVAL_STATUSES = ["PENDING", "APPROVED", "REJECTED", "MORE_RESEARCH", "REVISION", "ON_HOLD"] as const;
 export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
 
-export const APPROVAL_TYPES = ["research", "opportunity", "content", "strategy", "project", "promotion", "budget", "other"] as const;
+export const APPROVAL_TYPES = ["research", "opportunity", "content", "strategy", "project", "promotion", "budget", "welfare", "other"] as const;
 export type ApprovalType = (typeof APPROVAL_TYPES)[number];
 
 export const OPPORTUNITY_STATUSES = ["IDEA", "RESEARCHING", "VALIDATING", "BUILD", "LAUNCHED", "ARCHIVED"] as const;
@@ -79,6 +81,8 @@ export const WORKFLOW_STAGES = [
   "executive_meeting",
   "executive_summary",
   "overtime",
+  "company_event",
+  "hr_review",
   "done",
 ] as const;
 export type WorkflowStage = (typeof WORKFLOW_STAGES)[number];

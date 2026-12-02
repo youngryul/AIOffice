@@ -7,6 +7,8 @@ import { requireCompany } from "@/lib/services/session";
 import { buildEmployeeRow } from "@/lib/services/employees";
 import { dismissEmployee, firedReasonText, issueWarning } from "@/lib/services/discipline";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { adjustCondition } from "@/lib/services/condition";
+import { CONDITION_DELTAS, CONDITION_RULES } from "@/lib/agents/condition";
 import { POSITION_CONFIG, nextPosition } from "@/lib/agents/positions";
 import { dateInTz } from "@/lib/time";
 import { toJson } from "@/lib/supabase/json";
@@ -112,6 +114,12 @@ export async function rehireEmployee(employeeId: string) {
   // fired_reason 컬럼이 아직 없으면(마이그레이션 전) 예전처럼 복귀만
   if (error?.code === "PGRST204") await db.from("aio_employees").update({ is_active: true, fired_at: null, hired_at: now }).eq("id", employeeId).eq("company_id", companyId);
   await db.from("aio_employee_warnings").update({ revoked_at: now }).eq("company_id", companyId).eq("employee_id", employeeId).is("revoked_at", null);
+  // 컨디션도 새로 시작 (컬럼이 없으면 오류만 나고 무시된다)
+  await db
+    .from("aio_employees")
+    .update({ stamina: CONDITION_RULES.staminaDefault, morale: CONDITION_RULES.moraleDefault, leave_until: null, leave_reason: null })
+    .eq("id", employeeId)
+    .eq("company_id", companyId);
   revalidatePath("/", "layout");
 }
 
@@ -141,13 +149,16 @@ export async function warnEmployee(employeeId: string, _prev: WarningActionState
 /** 경고 철회 */
 export async function revokeWarning(employeeId: string, warningId: string) {
   const { companyId } = await requireCompany();
-  await createAdminClient()
+  const db = createAdminClient();
+  const { data: revoked } = await db
     .from("aio_employee_warnings")
     .update({ revoked_at: new Date().toISOString() })
     .eq("id", warningId)
     .eq("employee_id", employeeId)
     .eq("company_id", companyId)
-    .is("revoked_at", null);
+    .is("revoked_at", null)
+    .select("id");
+  if (revoked?.length) await adjustCondition(db, companyId, [{ employeeId, delta: CONDITION_DELTAS.warningRevoked }]);
   revalidatePath(`/employees/${employeeId}`);
 }
 
@@ -222,5 +233,6 @@ export async function promoteEmployee(employeeId: string) {
     content: `${emp.name} 을(를) ${cfg.label} 로 승진시킴`,
     source: "ceo",
   });
+  await adjustCondition(createAdminClient(), companyId, [{ employeeId, delta: CONDITION_DELTAS.promoted }]);
   revalidatePath("/", "layout");
 }

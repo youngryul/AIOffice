@@ -17,6 +17,8 @@ import { buildDesignStage } from "./stages/buildDesign";
 import { executiveMeetingStage } from "./stages/executiveMeeting";
 import { executiveSummaryStage } from "./stages/executiveSummary";
 import { overtimeStage } from "./stages/overtime";
+import { companyEventStage } from "./stages/companyEvent";
+import { hrReviewStage } from "./stages/hrReview";
 
 type ActiveStage = Exclude<WorkflowStage, "done">;
 
@@ -36,6 +38,8 @@ const STAGE_HANDLERS: Record<ActiveStage, (ctx: WorkflowContext) => Promise<void
   executive_meeting: executiveMeetingStage,
   executive_summary: executiveSummaryStage,
   overtime: overtimeStage,
+  company_event: companyEventStage,
+  hr_review: hrReviewStage,
 };
 
 // REAL MODE 단계별 실행 시각은 @/lib/schedule 의 STAGE_SCHEDULE_KEY (화면 · API · cron 이 같은 규칙을 쓴다)
@@ -186,5 +190,5 @@ export async function cancelRun(db: AdminSupabase, companyId: string, runId: str
 }
 
 export async function setAllEmployees(db: AdminSupabase, companyId: string, status: "offline" | "working" | "break") {
-  await db.from("aio_employees").update({ status, current_task_id: null }).eq("company_id", companyId).eq("is_active", true);
+  await db.from("aio_employees").update({ status, current_task_id: null }).eq("company_id", companyId).eq("is_active", true).neq("status", "leave");
 }

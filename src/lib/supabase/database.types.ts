@@ -212,13 +212,13 @@ isOneToOne: false
                   ]
                 },"aio_company_settings": {
                   Row: {
-                    "ai_enabled": boolean,"company_id": string,"monthly_budget_usd": number,"notion_auto_sync": boolean,"schedule": NonNullable<Json>,"timezone": string,"updated_at": string,"work_mode": string,"workdays": (number)[]
+                    "welfare_points": number,"ai_enabled": boolean,"company_id": string,"monthly_budget_usd": number,"notion_auto_sync": boolean,"schedule": NonNullable<Json>,"timezone": string,"updated_at": string,"work_mode": string,"workdays": (number)[]
                   }
                   Insert: {
-                    "ai_enabled"?: boolean,"company_id": string,"monthly_budget_usd"?: number,"notion_auto_sync"?: boolean,"schedule"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"work_mode"?: string,"workdays"?: (number)[]
+                    "welfare_points"?: number,"ai_enabled"?: boolean,"company_id": string,"monthly_budget_usd"?: number,"notion_auto_sync"?: boolean,"schedule"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"work_mode"?: string,"workdays"?: (number)[]
                   }
                   Update: {
-                    "ai_enabled"?: boolean,"company_id"?: string,"monthly_budget_usd"?: number,"notion_auto_sync"?: boolean,"schedule"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"work_mode"?: string,"workdays"?: (number)[]
+                    "welfare_points"?: number,"ai_enabled"?: boolean,"company_id"?: string,"monthly_budget_usd"?: number,"notion_auto_sync"?: boolean,"schedule"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"work_mode"?: string,"workdays"?: (number)[]
                   }
                   Relationships: [
                     {
@@ -415,6 +415,124 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"aio_company_events": {
+                  Row: {
+                    "company_id": string,"cost": number,"created_at": string,"created_by": string,"event_date": string,"held_at": string | null,"honoree_id": string | null,"id": string,"kind": string,"room_id": string | null,"status": string,"summary": string | null,"title": string
+                  }
+                  Insert: {
+                    "company_id": string,"cost"?: number,"created_at"?: string,"created_by"?: string,"event_date": string,"held_at"?: string | null,"honoree_id"?: string | null,"id"?: string,"kind": string,"room_id"?: string | null,"status"?: string,"summary"?: string | null,"title": string
+                  }
+                  Update: {
+                    "company_id"?: string,"cost"?: number,"created_at"?: string,"created_by"?: string,"event_date"?: string,"held_at"?: string | null,"honoree_id"?: string | null,"id"?: string,"kind"?: string,"room_id"?: string | null,"status"?: string,"summary"?: string | null,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_company_events_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_company_events_honoree_id_fkey"
+      columns: ["honoree_id"]
+isOneToOne: false
+      referencedRelation: "aio_employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_company_events_room_id_fkey"
+      columns: ["room_id"]
+isOneToOne: false
+      referencedRelation: "aio_chat_rooms"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"aio_employee_condition_log": {
+                  Row: {
+                    "company_id": string,"created_at": string,"employee_id": string,"id": string,"morale": number,"morale_delta": number,"reason": string,"stamina": number,"stamina_delta": number
+                  }
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"employee_id": string,"id"?: string,"morale": number,"morale_delta"?: number,"reason": string,"stamina": number,"stamina_delta"?: number
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"employee_id"?: string,"id"?: string,"morale"?: number,"morale_delta"?: number,"reason"?: string,"stamina"?: number,"stamina_delta"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_employee_condition_log_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_employee_condition_log_employee_id_fkey"
+      columns: ["employee_id"]
+isOneToOne: false
+      referencedRelation: "aio_employees"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"aio_hr_proposals": {
+                  Row: {
+                    "company_id": string,"created_at": string,"employee_id": string | null,"event_kind": string | null,"id": string,"kind": string,"reason": string | null,"report_id": string | null,"status": string,"title": string
+                  }
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"employee_id"?: string | null,"event_kind"?: string | null,"id"?: string,"kind": string,"reason"?: string | null,"report_id"?: string | null,"status"?: string,"title": string
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"employee_id"?: string | null,"event_kind"?: string | null,"id"?: string,"kind"?: string,"reason"?: string | null,"report_id"?: string | null,"status"?: string,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_hr_proposals_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_hr_proposals_employee_id_fkey"
+      columns: ["employee_id"]
+isOneToOne: false
+      referencedRelation: "aio_employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_hr_proposals_report_id_fkey"
+      columns: ["report_id"]
+isOneToOne: false
+      referencedRelation: "aio_hr_reports"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"aio_hr_reports": {
+                  Row: {
+                    "author_id": string | null,"company_id": string,"created_at": string,"id": string,"risks": Json,"run_id": string | null,"summary": string
+                  }
+                  Insert: {
+                    "author_id"?: string | null,"company_id": string,"created_at"?: string,"id"?: string,"risks"?: Json,"run_id"?: string | null,"summary": string
+                  }
+                  Update: {
+                    "author_id"?: string | null,"company_id"?: string,"created_at"?: string,"id"?: string,"risks"?: Json,"run_id"?: string | null,"summary"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_hr_reports_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "aio_employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_hr_reports_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_hr_reports_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "aio_workday_runs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"aio_employee_messages": {
                   Row: {
                     "company_id": string,"content": string,"created_at": string,"employee_id": string,"id": string,"kind": string,"read_at": string | null,"sender": string,"todo_id": string | null
@@ -529,13 +647,13 @@ isOneToOne: false
                   ]
                 },"aio_employees": {
                   Row: {
-                    "accuracy_score": number,"approval_rate": number,"avatar": string,"company_id": string,"created_at": string,"current_task_id": string | null,"custom_role": Json | null,"daily_budget": number,"department": string,"fired_at": string | null,"fired_reason": string | null,"growth_focus": string | null,"hired_at": string,"id": string,"interests": (string)[],"is_active": boolean,"level": number,"model": string | null,"name": string,"performance_score": number,"personality": string | null,"position": string,"promotion_candidate": boolean,"role": string,"specialty": (string)[],"status": string,"system_prompt": string | null,"token_budget": number,"user_id": string
+                    "leave_reason": string | null,"leave_until": string | null,"morale": number,"stamina": number,"accuracy_score": number,"approval_rate": number,"avatar": string,"company_id": string,"created_at": string,"current_task_id": string | null,"custom_role": Json | null,"daily_budget": number,"department": string,"fired_at": string | null,"fired_reason": string | null,"growth_focus": string | null,"hired_at": string,"id": string,"interests": (string)[],"is_active": boolean,"level": number,"model": string | null,"name": string,"performance_score": number,"personality": string | null,"position": string,"promotion_candidate": boolean,"role": string,"specialty": (string)[],"status": string,"system_prompt": string | null,"token_budget": number,"user_id": string
                   }
                   Insert: {
-                    "accuracy_score"?: number,"approval_rate"?: number,"avatar"?: string,"company_id": string,"created_at"?: string,"current_task_id"?: string | null,"custom_role"?: Json | null,"daily_budget"?: number,"department": string,"fired_at"?: string | null,"fired_reason"?: string | null,"growth_focus"?: string | null,"hired_at"?: string,"id"?: string,"interests"?: (string)[],"is_active"?: boolean,"level": number,"model"?: string | null,"name": string,"performance_score"?: number,"personality"?: string | null,"position": string,"promotion_candidate"?: boolean,"role": string,"specialty"?: (string)[],"status"?: string,"system_prompt"?: string | null,"token_budget"?: number,"user_id": string
+                    "leave_reason"?: string | null,"leave_until"?: string | null,"morale"?: number,"stamina"?: number,"accuracy_score"?: number,"approval_rate"?: number,"avatar"?: string,"company_id": string,"created_at"?: string,"current_task_id"?: string | null,"custom_role"?: Json | null,"daily_budget"?: number,"department": string,"fired_at"?: string | null,"fired_reason"?: string | null,"growth_focus"?: string | null,"hired_at"?: string,"id"?: string,"interests"?: (string)[],"is_active"?: boolean,"level": number,"model"?: string | null,"name": string,"performance_score"?: number,"personality"?: string | null,"position": string,"promotion_candidate"?: boolean,"role": string,"specialty"?: (string)[],"status"?: string,"system_prompt"?: string | null,"token_budget"?: number,"user_id": string
                   }
                   Update: {
-                    "accuracy_score"?: number,"approval_rate"?: number,"avatar"?: string,"company_id"?: string,"created_at"?: string,"current_task_id"?: string | null,"custom_role"?: Json | null,"daily_budget"?: number,"department"?: string,"fired_at"?: string | null,"fired_reason"?: string | null,"growth_focus"?: string | null,"hired_at"?: string,"id"?: string,"interests"?: (string)[],"is_active"?: boolean,"level"?: number,"model"?: string | null,"name"?: string,"performance_score"?: number,"personality"?: string | null,"position"?: string,"promotion_candidate"?: boolean,"role"?: string,"specialty"?: (string)[],"status"?: string,"system_prompt"?: string | null,"token_budget"?: number,"user_id"?: string
+                    "leave_reason"?: string | null,"leave_until"?: string | null,"morale"?: number,"stamina"?: number,"accuracy_score"?: number,"approval_rate"?: number,"avatar"?: string,"company_id"?: string,"created_at"?: string,"current_task_id"?: string | null,"custom_role"?: Json | null,"daily_budget"?: number,"department"?: string,"fired_at"?: string | null,"fired_reason"?: string | null,"growth_focus"?: string | null,"hired_at"?: string,"id"?: string,"interests"?: (string)[],"is_active"?: boolean,"level"?: number,"model"?: string | null,"name"?: string,"performance_score"?: number,"personality"?: string | null,"position"?: string,"promotion_candidate"?: boolean,"role"?: string,"specialty"?: (string)[],"status"?: string,"system_prompt"?: string | null,"token_budget"?: number,"user_id"?: string
                   }
                   Relationships: [
                     {

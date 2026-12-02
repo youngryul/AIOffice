@@ -18,6 +18,8 @@ import type { ChatLine } from "@/lib/agents/prompts/team-chat";
 import { roleTitleOf } from "@/lib/agents/custom-role";
 import { loadAffinities, type Affinities } from "@/lib/services/relationships";
 import { errorMessage } from "@/lib/ai/errors";
+import { adjustCondition, type ConditionChange } from "@/lib/services/condition";
+import { CONDITION_DELTAS } from "@/lib/agents/condition";
 import { daysAgoIso } from "@/lib/time";
 import type { AgentEmployee } from "../../agent";
 import type { WorkflowContext } from "../context";
@@ -146,6 +148,15 @@ async function runTalk(ctx: WorkflowContext, members: AgentEmployee[], news: Off
       { onConflict: "employee_a,employee_b" },
     );
     if (relError) ctx.log(`🍱 친밀도 저장 실패 (${relError.message})`);
+    // 즐거운 수다는 사기를 올리고, 어색한 점심은 조금 내린다
+    await adjustCondition(
+      ctx.db,
+      ctx.company.id,
+      members.flatMap((m): ConditionChange[] => {
+        const v = lastVibe.get(m.id);
+        return v === "good" ? [{ employeeId: m.id, delta: CONDITION_DELTAS.talkGood }] : v === "awkward" ? [{ employeeId: m.id, delta: CONDITION_DELTAS.talkAwkward }] : [];
+      }),
+    );
     const mood = roomMoodLine(members.map((m) => lastVibe.get(m.id)));
     await post(null, mood, "system");
     await ctx.db.from("aio_chat_rooms").update({ status: "concluded", concluded_at: now }).eq("id", room.id);

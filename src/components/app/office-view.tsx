@@ -52,6 +52,7 @@ const ANIMATION: Record<EmployeeStatus, string> = {
   approving: "animate-bob",
   break: "",
   overtime: "animate-typing",
+  leave: "opacity-70",
   offline: "grayscale opacity-50",
 };
 

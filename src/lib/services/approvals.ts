@@ -11,6 +11,9 @@ import { dateInTz } from "@/lib/time";
 import type { ApprovalStatus, MemoryCategory } from "@/lib/types/domain";
 import { APPROVAL_STATUS_LABELS } from "@/lib/labels";
 import { recomputeEmployeePerformance } from "./performance";
+import { adjustCondition } from "./condition";
+import { executeHrProposal } from "./hr";
+import { CONDITION_DELTAS } from "@/lib/agents/condition";
 
 export type Decision = Exclude<ApprovalStatus, "PENDING">;
 
@@ -49,8 +52,15 @@ export async function decideApproval(
     if (decision === "APPROVED") await db.from("aio_trends").update({ status: "watching" }).eq("id", relId).eq("company_id", companyId);
     notionItems.push({ entityType: "trend", entityId: relId });
   }
+  // 인사팀 제안 (연차 · 회사 행사)
+  const hrProposal = approval.related_entity_type === "hr_proposal" && relId;
+  if (hrProposal) await executeHrProposal(db, companyId, relId, decision);
+  // 결재 결과가 안건을 올린 직원의 사기에 반영된다 (인사팀 제안은 제외)
+  if (approval.employee_id && !hrProposal && (decision === "APPROVED" || decision === "REJECTED")) {
+    await adjustCondition(db, companyId, [{ employeeId: approval.employee_id, delta: decision === "APPROVED" ? CONDITION_DELTAS.approved : CONDITION_DELTAS.rejected }]);
+  }
 
-  if (decision === "MORE_RESEARCH" || decision === "REVISION") {
+  if (!hrProposal && (decision === "MORE_RESEARCH" || decision === "REVISION")) {
     // 다음 업무 사이클의 Morning Meeting 에서 자동으로 편입되는 후속 조사 업무
     const { data: researcher } = await db
       .from("aio_employees")

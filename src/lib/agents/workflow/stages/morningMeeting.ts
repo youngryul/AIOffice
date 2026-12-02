@@ -1,7 +1,8 @@
 import "server-only";
 import type { TablesInsert } from "@/lib/supabase/database.types";
 import { toJson } from "@/lib/supabase/json";
-import { ROLE_CATALOG } from "@/lib/agents/roles";
+import { ROLE_CATALOG, isSupportRole } from "@/lib/agents/roles";
+import { conditionMemo } from "@/lib/agents/condition";
 import { MorningPlanSchema, type MorningPlan } from "@/lib/agents/schemas";
 import { morningMeetingPrompt } from "@/lib/agents/prompts/tasks";
 import { formatTrends, recentTrends } from "@/lib/tools/trendSearch";
@@ -53,10 +54,19 @@ function defaultAssignment(e: AgentEmployee, keywords: string[]) {
 
 export async function morningMeetingStage(ctx: WorkflowContext) {
   const cos = ctx.byRole("chief_of_staff");
-  const workers = ctx.employees.filter((e) => e.role !== "chief_of_staff");
+  const workers = ctx.employees.filter((e) => !isSupportRole(e.role));
   if (!workers.length) throw new Error("업무를 수행할 직원이 없습니다. 직원을 먼저 채용하세요.");
 
   await Promise.all(ctx.employees.map((e) => e.setStatus("meeting")));
+  // 연차 중인 직원 (컨텍스트에서 빠져 있다) → 상태 '연차'
+  const { data: onLeave } = await ctx.db
+    .from("aio_employees")
+    .update({ status: "leave", current_task_id: null })
+    .eq("company_id", ctx.company.id)
+    .eq("is_active", true)
+    .gte("leave_until", ctx.today)
+    .select("name");
+  if (onLeave?.length) ctx.log(`🏖️ ${onLeave.map((e) => e.name).join(", ")} 님은 오늘 연차예요.`);
 
   const [trends, projects, followupsRes, directives] = await Promise.all([
     recentTrends(ctx.db, ctx.company.id, { days: 3, limit: 10 }),
@@ -92,7 +102,7 @@ export async function morningMeetingStage(ctx: WorkflowContext) {
       include: ["company", "ceoPreferences", "memory", "records"],
       taskPrompt: morningMeetingPrompt({
         employeesList: workers
-          .map((e, i) => `[${i}] ${e.name} — ${roleTitleOf(e.row)} (${e.position}). ${customLine(e) ?? `전문: ${e.row.specialty.join(", ")}`}${e.row.interests.length ? ` / CEO 지정 관심: ${e.row.interests.join(", ")}` : ""}`)
+          .map((e, i) => `[${i}] ${e.name} — ${roleTitleOf(e.row)} (${e.position}). ${customLine(e) ?? `전문: ${e.row.specialty.join(", ")}`}${e.row.interests.length ? ` / CEO 지정 관심: ${e.row.interests.join(", ")}` : ""}${e.row.stamina !== undefined ? conditionMemo({ stamina: e.row.stamina, morale: e.row.morale }) : ""}`)
           .join("\n"),
         yesterdayTrends: formatTrends(trends),
         pendingFollowups: followups.length ? followups.map((t) => `- ${t.title}`).join("\n") : "(없음)",
