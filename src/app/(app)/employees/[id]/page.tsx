@@ -15,12 +15,13 @@ import type { Department, EmployeeStatus, Position, RoleKey, TaskStatus } from "
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScoreBar } from "@/components/ui/misc";
-import { formatDateTime, formatUsd } from "@/lib/utils";
+import { cn, formatDateTime, formatUsd } from "@/lib/utils";
 import { daysAgoIso, startOfDayInTz } from "@/lib/time";
 import { fireEmployee, promoteEmployee, revokeWarning } from "../actions";
 import { EmployeeSettingsForm, RatingForm, WarningForm } from "./settings-form";
 import { CustomRoleForm } from "./custom-role-form";
 import { parseOvertime } from "@/lib/agents/prompts/overtime";
+import { affinityLabel } from "@/lib/agents/prompts/small-talk";
 
 export const metadata: Metadata = { title: "직원 상세" };
 
@@ -84,6 +85,19 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
     .order("created_at", { ascending: false })
     .limit(20);
   const activeWarnings = (warnings ?? []).filter((w) => !w.revoked_at).length;
+  // 동료와의 친밀도 (점심 사담으로 쌓임, 마이그레이션 전이면 빈 목록)
+  const { data: relationRows } = await supabase
+    .from("aio_employee_relationships")
+    .select("employee_a, employee_b, affinity, talks")
+    .eq("company_id", companyId)
+    .or(`employee_a.eq.${id},employee_b.eq.${id}`);
+  const { data: colleagues } = relationRows?.length
+    ? await supabase.from("aio_employees").select("id, name, avatar, role, is_active").eq("company_id", companyId)
+    : { data: [] };
+  const relations = (relationRows ?? [])
+    .map((r) => ({ ...r, other: (colleagues ?? []).find((c) => c.id === (r.employee_a === id ? r.employee_b : r.employee_a)) }))
+    .filter((r) => r.other?.is_active)
+    .sort((a, b) => b.affinity - a.affinity);
   const meta = EMPLOYEE_STATUS_META[e.status as EmployeeStatus];
   const tokensToday = (usageToday ?? []).reduce((s, u) => s + u.input_tokens + u.output_tokens, 0);
   const costToday = (usageToday ?? []).reduce((s, u) => s + Number(u.estimated_cost), 0);
@@ -217,6 +231,42 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
               <p className="text-sm text-muted-foreground">아직 결과물이 없어요. 다음 업무일(개발 · 디자인 · 전문 직무 단계)에 첫 결과물을 만들어요.</p>
             )}
           </div>
+        </section>
+      ) : null}
+
+      {relations.length ? (
+        <section className="grid gap-3 rounded-xl border bg-card p-5" aria-label="동료 관계">
+          <div>
+            <h2 className="font-semibold">🍱 동료 관계</h2>
+            <p className="text-xs text-muted-foreground">점심 사담 분위기에 따라 친밀도(-10 ~ 10)가 오르내려요. 친한 동료는 업무 톡방에도 더 자주 불러요.</p>
+          </div>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {relations.map((r) => {
+              const rel = affinityLabel(r.affinity);
+              return (
+                <li key={r.other!.id} className="flex items-center gap-3 rounded-lg bg-muted/60 p-3">
+                  <CritterAvatar role={r.other!.role} avatar={r.other!.avatar} size="sm" />
+                  <div className="grid min-w-0 flex-1 gap-1">
+                    <span className="flex items-center justify-between gap-2 text-sm">
+                      <Link href={`/employees/${r.other!.id}`} className="truncate font-medium hover:underline">
+                        {r.other!.name}
+                      </Link>
+                      <span className="shrink-0 text-xs">
+                        {rel.emoji} {rel.label} <span className="tabular-nums text-muted-foreground">({r.affinity > 0 ? "+" : ""}{r.affinity})</span>
+                      </span>
+                    </span>
+                    <span className="relative h-1.5 overflow-hidden rounded-full bg-background" aria-hidden>
+                      <span
+                        className={cn("absolute inset-y-0 rounded-full", r.affinity >= 0 ? "left-1/2 bg-pink-400" : "right-1/2 bg-slate-400")}
+                        style={{ width: `${(Math.abs(r.affinity) / 10) * 50}%` }}
+                      />
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">함께 점심 {r.talks}번</span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       ) : null}
 

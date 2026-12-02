@@ -10,6 +10,7 @@ import { morningMeetingStage } from "./stages/morningMeeting";
 import { researchStage } from "./stages/research";
 import { teamReviewStage } from "./stages/teamReview";
 import { teamChatStage } from "./stages/teamChat";
+import { smallTalkStage } from "./stages/smallTalk";
 import { analysisStage } from "./stages/analysis";
 import { contentStage } from "./stages/content";
 import { buildDesignStage } from "./stages/buildDesign";
@@ -28,6 +29,7 @@ const STAGE_HANDLERS: Record<ActiveStage, (ctx: WorkflowContext) => Promise<void
   research: researchStage,
   team_review: teamReviewStage,
   team_chat: teamChatStage,
+  small_talk: smallTalkStage,
   analysis: analysisStage,
   content: contentStage,
   build_design: buildDesignStage,

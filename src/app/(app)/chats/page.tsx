@@ -14,19 +14,42 @@ export const metadata: Metadata = { title: "직원 톡방" };
 
 type Employee = { id: string; name: string; avatar: string; role: string; custom_role: unknown };
 
-export default async function ChatsPage({ searchParams }: { searchParams: Promise<{ room?: string }> }) {
-  const { room: roomParam } = await searchParams;
+const ROOM_COLUMNS = "id, title, purpose, status, summary, action_items, created_at, last_message_at, created_by, members:aio_chat_room_members(employee_id)";
+
+export default async function ChatsPage({ searchParams }: { searchParams: Promise<{ room?: string; tab?: string }> }) {
+  const { room: roomParam, tab } = await searchParams;
+  const casual = tab === "casual";
   const { supabase, companyId } = await requireCompany();
 
-  const [{ data: rooms, error }, { data: employees }] = await Promise.all([
-    supabase
-      .from("aio_chat_rooms")
-      .select("id, title, purpose, status, summary, action_items, created_at, last_message_at, created_by, members:aio_chat_room_members(employee_id)")
-      .eq("company_id", companyId)
-      .order("last_message_at", { ascending: false })
-      .limit(60),
+  const listRooms = (kind: "work" | "casual" | null) => {
+    const q = supabase.from("aio_chat_rooms").select(ROOM_COLUMNS).eq("company_id", companyId);
+    return (kind ? q.eq("kind", kind) : q).order("last_message_at", { ascending: false }).limit(60);
+  };
+  const [first, { data: employees }] = await Promise.all([
+    listRooms(casual ? "casual" : "work"),
     supabase.from("aio_employees").select("id, name, avatar, role, custom_role").eq("company_id", companyId),
   ]);
+  // kind 컬럼이 아직 없으면(사담 마이그레이션 전) 업무 탭은 예전처럼 전체 방, 사담 탭은 비어 있다
+  const kindReady = first.error?.code !== "42703";
+  const { data: rooms, error } = kindReady ? first : casual ? { data: [], error: null } : await listRooms(null);
+
+  const tabs = (
+    <nav aria-label="톡방 종류" className="flex gap-2">
+      {[
+        { key: "work", label: "💬 업무 톡방", active: !casual },
+        { key: "casual", label: "🍱 점심 사담", active: casual },
+      ].map((t) => (
+        <Link
+          key={t.key}
+          href={t.key === "casual" ? "/chats?tab=casual" : "/chats"}
+          aria-current={t.active ? "page" : undefined}
+          className={cn("rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-colors hover:border-primary/50", t.active && "border-primary bg-accent/50")}
+        >
+          {t.label}
+        </Link>
+      ))}
+    </nav>
+  );
 
   if (isMissingTableError(error)) {
     return (
@@ -57,13 +80,28 @@ export default async function ChatsPage({ searchParams }: { searchParams: Promis
     <div className="grid gap-6">
       <PageHeader
         title="직원 톡방"
-        description="업무일의 '직원 톡방' 단계에서 직원들이 필요한 동료를 골라 스스로 방을 만들어요. 여기서 정한 결론과 할 일은 이후 업무에 그대로 반영됩니다."
+        description={
+          casual
+            ? "점심시간에 직원들이 업무와 상관없는 수다를 떨어요. 분위기에 따라 서로의 친밀도가 오르내리고, 친한 동료는 업무 톡방에도 더 자주 불러요. 사담은 업무 지시에 들어가지 않아요."
+            : "업무일의 '직원 톡방' 단계에서 직원들이 필요한 동료를 골라 스스로 방을 만들어요. 여기서 정한 결론과 할 일은 이후 업무에 그대로 반영됩니다."
+        }
       />
+      {tabs}
 
-      {!list.length ? (
-        <EmptyState icon="💬" title="아직 만들어진 톡방이 없어요">
-          업무일이 팀 검토 단계를 지나면, 동료와 맞춰야 할 일이 있는 직원이 단톡방을 열어요.
+      {casual && !kindReady ? (
+        <EmptyState icon="🛠️" title="DB 업데이트가 필요해요">
+          Supabase SQL Editor 에서 <code>supabase/migrations/20261202000010_small_talk.sql</code> 을 실행한 뒤 새로고침하세요.
         </EmptyState>
+      ) : !list.length ? (
+        casual ? (
+          <EmptyState icon="🍱" title="아직 점심 사담이 없어요">
+            업무일이 직원 톡방 단계를 지나 점심시간이 되면, 직원 2~3명이 모여 수다를 떨어요.
+          </EmptyState>
+        ) : (
+          <EmptyState icon="💬" title="아직 만들어진 톡방이 없어요">
+            업무일이 팀 검토 단계를 지나면, 동료와 맞춰야 할 일이 있는 직원이 단톡방을 열어요.
+          </EmptyState>
+        )
       ) : (
         <div className="grid gap-4 lg:grid-cols-[19rem_1fr]">
           <nav aria-label="톡방 목록" className="grid content-start gap-4 lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto lg:pr-1">
@@ -77,19 +115,19 @@ export default async function ChatsPage({ searchParams }: { searchParams: Promis
                     return (
                       <li key={r.id}>
                         <Link
-                          href={`/chats?room=${r.id}`}
+                          href={`/chats?${casual ? "tab=casual&" : ""}room=${r.id}`}
                           aria-current={active ? "page" : undefined}
                           className={cn("grid gap-1.5 rounded-xl border-2 bg-card p-3 transition-colors hover:border-primary/50", active && "border-primary bg-accent/50")}
                         >
                           <span className="flex items-start justify-between gap-2">
                             <span className="line-clamp-1 text-sm font-semibold">{r.title}</span>
-                            {r.status === "open" ? <Badge variant="warning">대화 중</Badge> : <Badge variant="secondary">결론</Badge>}
+                            {r.status === "open" ? <Badge variant="warning">대화 중</Badge> : <Badge variant="secondary">{casual ? "끝" : "결론"}</Badge>}
                           </span>
                           <span className="flex items-center gap-1.5">
                             <span className="flex -space-x-2">
                               {members.slice(0, 4).map((m) => (
                                 <span key={m.id} className="flex size-7 items-center justify-center rounded-full border-2 border-card bg-muted" title={m.name}>
-                                  <CritterAvatar role={m.role} avatar={m.avatar} status="meeting" size="sm" />
+                                  <CritterAvatar role={m.role} avatar={m.avatar} status={casual ? "break" : "meeting"} size="sm" />
                                 </span>
                               ))}
                             </span>
@@ -108,7 +146,7 @@ export default async function ChatsPage({ searchParams }: { searchParams: Promis
             <section className="grid content-start gap-3 rounded-2xl border-2 bg-card" aria-label={`${selected.title} 대화`}>
               <header className="grid gap-1 border-b-2 px-5 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-[family-name:var(--font-cute)] text-xl">💬 {selected.title}</h2>
+                  <h2 className="font-[family-name:var(--font-cute)] text-xl">{casual ? "" : "💬 "}{selected.title}</h2>
                   <span className="text-xs text-muted-foreground">{formatDateTime(selected.created_at)} 개설</span>
                 </div>
                 {selected.purpose ? <p className="text-sm text-muted-foreground">정할 것: {selected.purpose}</p> : null}
@@ -157,7 +195,7 @@ export default async function ChatsPage({ searchParams }: { searchParams: Promis
                   return (
                     <li key={m.id} className="flex items-start gap-2.5">
                       <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full bg-muted", continued && "invisible")} aria-hidden={continued}>
-                        {who ? <CritterAvatar role={who.role} avatar={who.avatar} status="meeting" size="sm" /> : "🤖"}
+                        {who ? <CritterAvatar role={who.role} avatar={who.avatar} status={casual ? "break" : "meeting"} size="sm" /> : "🤖"}
                       </span>
                       <div className="grid max-w-[80%] gap-1">
                         {continued ? null : (

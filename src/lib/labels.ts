@@ -82,6 +82,7 @@ export const STAGE_LABELS: Record<WorkflowStage, string> = {
   research: "자료 조사",
   team_review: "팀 검토 · 팩트체크",
   team_chat: "직원 톡방",
+  small_talk: "점심 사담",
   analysis: "사업 분석",
   content: "콘텐츠 기획",
   build_design: "개발 · 디자인 · 전문 직무",

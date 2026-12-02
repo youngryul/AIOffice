@@ -13,6 +13,8 @@ import {
 } from "@/lib/agents/prompts/team-chat";
 import { roleTitleOf } from "@/lib/agents/custom-role";
 import { recentTrends } from "@/lib/tools/trendSearch";
+import { loadAffinities } from "@/lib/services/relationships";
+import { relationHint } from "@/lib/agents/prompts/small-talk";
 import { isMissingTableError } from "@/lib/services/reviews";
 import { toJson } from "@/lib/supabase/json";
 import { errorMessage } from "@/lib/ai/errors";
@@ -37,9 +39,11 @@ export async function teamChatStage(ctx: WorkflowContext) {
     return;
   }
 
-  const [{ data: tasks }, trends] = await Promise.all([
+  const [{ data: tasks }, trends, affinities] = await Promise.all([
     ctx.db.from("aio_tasks").select("assigned_employee, title").eq("company_id", ctx.company.id).eq("run_id", ctx.run.id).order("created_at"),
     recentTrends(ctx.db, ctx.company.id, { runId: ctx.run.id, limit: 8 }),
+    // 점심 사담으로 쌓인 친밀도 (마이그레이션 전이면 모두 0 → 표시 안 함)
+    loadAffinities(ctx.db, ctx.company.id),
   ]);
   const taskOf = new Map<string, string>();
   for (const t of tasks ?? []) if (t.assigned_employee && !taskOf.has(t.assigned_employee)) taskOf.set(t.assigned_employee, t.title);
@@ -57,7 +61,7 @@ export async function teamChatStage(ctx: WorkflowContext) {
           schemaName: "team_chat_proposal",
           include: ["company"],
           reasoningEffort: "low",
-          taskPrompt: roomProposalPrompt({ myTask: taskOf.get(e.id) ?? null, colleagues: othersOf(i).map((j) => profile(workers[j])), todayMaterials: materials }),
+          taskPrompt: roomProposalPrompt({ myTask: taskOf.get(e.id) ?? null, colleagues: othersOf(i).map((j) => ({ ...profile(workers[j]), relation: relationHint(affinities.ready ? affinities.of(e.id, workers[j].id) : undefined) })), todayMaterials: materials }),
         });
         return output;
       } catch (err) {

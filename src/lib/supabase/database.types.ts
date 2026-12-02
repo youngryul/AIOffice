@@ -386,13 +386,13 @@ isOneToOne: false
                   ]
                 },"aio_chat_rooms": {
                   Row: {
-                    "action_items": Json,"company_id": string,"concluded_at": string | null,"created_at": string,"created_by": string | null,"id": string,"last_message_at": string,"purpose": string | null,"run_id": string | null,"status": string,"summary": string | null,"title": string
+                    "action_items": Json,"company_id": string,"concluded_at": string | null,"created_at": string,"created_by": string | null,"id": string,"kind": string,"last_message_at": string,"purpose": string | null,"run_id": string | null,"status": string,"summary": string | null,"title": string
                   }
                   Insert: {
-                    "action_items"?: Json,"company_id": string,"concluded_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_message_at"?: string,"purpose"?: string | null,"run_id"?: string | null,"status"?: string,"summary"?: string | null,"title": string
+                    "action_items"?: Json,"company_id": string,"concluded_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: string,"last_message_at"?: string,"purpose"?: string | null,"run_id"?: string | null,"status"?: string,"summary"?: string | null,"title": string
                   }
                   Update: {
-                    "action_items"?: Json,"company_id"?: string,"concluded_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_message_at"?: string,"purpose"?: string | null,"run_id"?: string | null,"status"?: string,"summary"?: string | null,"title"?: string
+                    "action_items"?: Json,"company_id"?: string,"concluded_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: string,"last_message_at"?: string,"purpose"?: string | null,"run_id"?: string | null,"status"?: string,"summary"?: string | null,"title"?: string
                   }
                   Relationships: [
                     {
@@ -443,6 +443,37 @@ isOneToOne: false
       columns: ["todo_id"]
 isOneToOne: false
       referencedRelation: "aio_ceo_todos"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"aio_employee_relationships": {
+                  Row: {
+                    "affinity": number,"company_id": string,"employee_a": string,"employee_b": string,"talks": number,"updated_at": string
+                  }
+                  Insert: {
+                    "affinity"?: number,"company_id": string,"employee_a": string,"employee_b": string,"talks"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "affinity"?: number,"company_id"?: string,"employee_a"?: string,"employee_b"?: string,"talks"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_employee_relationships_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_employee_relationships_employee_a_fkey"
+      columns: ["employee_a"]
+isOneToOne: false
+      referencedRelation: "aio_employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_employee_relationships_employee_b_fkey"
+      columns: ["employee_b"]
+isOneToOne: false
+      referencedRelation: "aio_employees"
       referencedColumns: ["id"]
     }
                   ]

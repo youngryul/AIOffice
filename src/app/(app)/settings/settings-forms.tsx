@@ -65,6 +65,7 @@ const SCHEDULE_LABELS: [keyof WorkSchedule, string][] = [
   ["morning_meeting", "아침 회의"],
   ["research", "자료 조사"],
   ["team_review", "팀 검토"],
+  ["lunch", "점심 (직원 사담)"],
   ["content", "콘텐츠 기획"],
   ["manager_review", "매니저 검토"],
   ["executive_meeting", "임원 회의"],

@@ -72,6 +72,7 @@ export const WORKFLOW_STAGES = [
   "research",
   "team_review",
   "team_chat",
+  "small_talk",
   "analysis",
   "content",
   "build_design",
@@ -101,6 +102,8 @@ export interface WorkSchedule {
   morning_meeting: string;
   research: string;
   team_review: string;
+  /** 점심시간 — 직원끼리 사담 */
+  lunch: string;
   content: string;
   manager_review: string;
   executive_meeting: string;
@@ -113,6 +116,7 @@ export const DEFAULT_SCHEDULE: WorkSchedule = {
   morning_meeting: "09:10",
   research: "09:30",
   team_review: "11:00",
+  lunch: "12:00",
   content: "13:00",
   manager_review: "15:00",
   executive_meeting: "16:00",

@@ -19,6 +19,8 @@ export interface ChatColleague {
   title: string;
   /** 오늘 맡은 업무 (아침 회의 배정) */
   todayTask: string | null;
+  /** 나와의 사이 (점심 사담으로 쌓인 친밀도, 그냥 동료면 null) */
+  relation?: string | null;
 }
 
 export interface ChatLine {
@@ -37,7 +39,7 @@ const CHAT_RULES = `
 `.trim();
 
 export function formatColleagues(colleagues: ChatColleague[]): string {
-  return colleagues.map((c, i) => `[${i}] ${c.name} — ${c.title}${c.todayTask ? ` · 오늘 업무: ${c.todayTask}` : ""}`).join("\n");
+  return colleagues.map((c, i) => `[${i}] ${c.name} — ${c.title}${c.todayTask ? ` · 오늘 업무: ${c.todayTask}` : ""}${c.relation ? ` · 나와의 사이: ${c.relation}` : ""}`).join("\n");
 }
 
 export function formatChat(lines: ChatLine[], limit = 30): string {
@@ -56,6 +58,7 @@ export function roomProposalPrompt(params: { myTask: string | null; colleagues: 
 - 필요할 때만 만든다: 다른 사람의 결과물이 내 업무에 꼭 필요하거나, 내 결과를 넘겨줘야 하거나, 역할 · 방향을 맞춰야 할 때.
 - 그냥 인사 · 잡담 · 혼자 할 수 있는 일이면 need_room 은 false.
 - 초대는 꼭 필요한 동료 1~3명만. 같은 직무 사람을 이유 없이 모두 부르지 않는다.
+- 업무상 누구를 불러도 비슷하다면 평소 친한 동료(나와의 사이)를 먼저 부른다. 업무상 꼭 필요하면 서먹한 동료도 부른다.
 - first_message 는 방을 연 이유와 동료에게 묻거나 부탁할 것을 구체적으로 쓴다.`,
     `## 내 오늘 업무\n${params.myTask ?? "(배정된 업무 없음)"}`,
     `## 동료 목록 (invite_indexes 로 참조)\n${formatColleagues(params.colleagues)}`,

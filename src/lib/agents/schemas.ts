@@ -408,3 +408,10 @@ export const OvertimeWorkSchema = z.object({
   remaining: z.string().describe("다 못 했다면 내일 이어서 할 것 한 문장. 끝냈으면 빈 문자열"),
 });
 export type OvertimeWork = z.infer<typeof OvertimeWorkSchema>;
+
+/** 점심 사담 — 한 사람의 메시지 + 지금 대화가 어떻게 느껴지는지 */
+export const SmallTalkTurnSchema = z.object({
+  message: z.string().describe("사담 톡방에 보낼 메시지. 내 성격대로 편한 메신저 말투 1~2문장. 목록 · 마크다운 금지"),
+  vibe: z.enum(["good", "neutral", "awkward"]).describe("지금까지 이 대화와 상대들이 나에게 어떻게 느껴지는지: 즐거움 good / 그냥 그럼 neutral / 불편 · 어색 awkward"),
+});
+export type SmallTalkTurn = z.infer<typeof SmallTalkTurnSchema>;

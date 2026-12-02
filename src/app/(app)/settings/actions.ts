@@ -61,7 +61,7 @@ export async function updateWorkSettings(_prev: SettingsState, formData: FormDat
     if (!v.success) return { error: `${key} 시간 형식이 올바르지 않습니다.` };
     schedule[key] = v.data;
   }
-  const order: (keyof WorkSchedule)[] = ["start", "morning_meeting", "research", "team_review", "content", "manager_review", "executive_meeting", "ceo_report", "end"];
+  const order: (keyof WorkSchedule)[] = ["start", "morning_meeting", "research", "team_review", "lunch", "content", "manager_review", "executive_meeting", "ceo_report", "end"];
   for (let i = 1; i < order.length; i++) {
     if (schedule[order[i]] < schedule[order[i - 1]]) return { error: "근무 일정은 출근 → 퇴근 순서로 시간이 늘어나야 합니다." };
   }
