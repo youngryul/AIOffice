@@ -14,6 +14,7 @@ import { errorMessage } from "@/lib/ai/errors";
 import { toJson } from "@/lib/supabase/json";
 import { daysAgoIso } from "@/lib/time";
 import type { WorkflowContext } from "../context";
+import { careInterviews, careerReview } from "./hrCareer";
 
 /** 업무일 하나를 마칠 때 쌓이는 복지 포인트 */
 export const WELFARE_POINTS_PER_DAY = 10;
@@ -22,7 +23,8 @@ export const WELFARE_POINTS_PER_DAY = 10;
  * 인사 정리 단계 (하루의 마지막).
  *  1) 연차 중인 직원 회복 → 하루 마무리 판정 (사기 바닥 → 자진 퇴사, 체력 바닥 → 다음 근무일 번아웃 연차)
  *  2) 복지 포인트 적립
- *  3) 인사팀장이 있으면 주 1회 인사 보고서 + 연차 · 행사 제안을 CEO 결재로
+ *  3) 인사팀장이 있으면 주 1회 인사 보고서 + 연차 · 행사 제안을 CEO 결재로 + 위험 직원 고충 면담
+ *  4) 인사팀장이 있으면 14일마다 정기 평가(등급 · 연봉 조정안) + 승진 요건 충족자 면담 → 승진 결재
  */
 export async function hrReviewStage(ctx: WorkflowContext) {
   const { data: people, error } = await ctx.db
@@ -64,18 +66,27 @@ export async function hrReviewStage(ctx: WorkflowContext) {
   const points = await earnWelfarePoints(ctx.db, ctx.company.id, WELFARE_POINTS_PER_DAY);
   if (points !== null) ctx.log(`🎁 복지 포인트 +${WELFARE_POINTS_PER_DAY} (보유 ${points}점)`);
 
-  // 3) 주간 인사 보고서
   const hr = ctx.byRole("hr_manager");
   if (!hr) return;
-  const { data: last, error: lastError } = await ctx.db.from("aio_hr_reports").select("created_at").eq("company_id", ctx.company.id).order("created_at", { ascending: false }).limit(1);
-  if (isMissingTableError(lastError)) return;
-  if (last?.[0] && last[0].created_at > daysAgoIso(HR_REPORT_INTERVAL_DAYS - 0.5)) return;
 
-  try {
-    await writeHrReport(ctx, hr, points ?? 0, tomorrow);
-  } catch (err) {
-    ctx.log(`🤝 인사 보고서 작성 실패 (${errorMessage(err)})`);
+  // 3) 주간 인사 보고서 (+ 위험 직원 고충 면담)
+  const { data: last, error: lastError } = await ctx.db.from("aio_hr_reports").select("created_at").eq("company_id", ctx.company.id).order("created_at", { ascending: false }).limit(1);
+  const reportDue = !isMissingTableError(lastError) && !(last?.[0] && last[0].created_at > daysAgoIso(HR_REPORT_INTERVAL_DAYS - 0.5));
+  if (reportDue) {
+    try {
+      await writeHrReport(ctx, hr, points ?? 0, tomorrow);
+    } catch (err) {
+      ctx.log(`🤝 인사 보고서 작성 실패 (${errorMessage(err)})`);
+    }
   }
+
+  // 4) 정기 평가 · 연봉 조정 · 승진 심사 면담 (14일마다)
+  try {
+    await careerReview(ctx, hr);
+  } catch (err) {
+    ctx.log(`📊 정기 평가 실패 (${errorMessage(err)})`);
+  }
+  await hr.setStatus("offline", null);
 }
 
 async function writeHrReport(ctx: WorkflowContext, hr: NonNullable<ReturnType<WorkflowContext["byRole"]>>, welfarePoints: number, tomorrow: string) {
@@ -152,9 +163,14 @@ async function writeHrReport(ctx: WorkflowContext, hr: NonNullable<ReturnType<Wo
       related_entity_id: row.id,
     });
   }
-  await hr.setStatus("offline", null);
   const eventNames = proposals.filter((p) => p.eventKind && isEventKind(p.eventKind)).map((p) => EVENT_CATALOG[p.eventKind!].label);
   ctx.log(
     `🤝 ${hr.name}: 주간 인사 보고서 — 위험 ${risks.length}건, 제안 ${proposals.length}건${eventNames.length ? ` (행사: ${eventNames.join(", ")})` : ""}`,
+  );
+  await careInterviews(
+    ctx,
+    hr,
+    risks,
+    new Map(lines.map((l) => [l.id, { overtimes7d: l.overtimes7d, activeWarnings: l.activeWarnings }])),
   );
 }

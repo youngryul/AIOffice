@@ -129,26 +129,4 @@ export function firingCause(params: {
   return null;
 }
 
-/** 승진 후보 기준 */
-export const PROMOTION_RULES = {
-  minOverall: 75,
-  minApprovalRate: 60,
-  minAccuracy: 70,
-  minCompletedTasks: 5,
-} as const;
-
-export function isPromotionCandidate(params: {
-  overall: number;
-  approvalRate: number;
-  accuracy: number;
-  completedTasks: number;
-  level: number;
-}): boolean {
-  return (
-    params.level < 6 &&
-    params.overall >= PROMOTION_RULES.minOverall &&
-    params.approvalRate >= PROMOTION_RULES.minApprovalRate &&
-    params.accuracy >= PROMOTION_RULES.minAccuracy &&
-    params.completedTasks >= PROMOTION_RULES.minCompletedTasks
-  );
-}
+// 승진 요건은 직급별로 다르다 → src/lib/agents/career.ts (PROMOTION_POLICY · promotionCheck)

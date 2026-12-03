@@ -12,6 +12,10 @@ import { EVENT_CATALOG } from "@/lib/agents/prompts/company-event";
 import { pairKey } from "@/lib/agents/prompts/small-talk";
 import { dateInTz, daysAgoIso } from "@/lib/time";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { GRADE_TABLE, POSITION_TITLES, PROMOTION_POLICY, REVIEW_CYCLE_DAYS, SALARY_BANDS, formatSalary, monthlyPayroll, salaryOf } from "@/lib/agents/career";
+import { POSITION_CONFIG } from "@/lib/agents/positions";
+import { parseEvaluation } from "@/lib/agents/prompts/hr-interview";
+import { POSITIONS } from "@/lib/types/domain";
 import { cancelEvent, grantLeave } from "./actions";
 import { EventForm } from "./event-form";
 
@@ -27,7 +31,7 @@ export default async function HrPage() {
   const [{ data: employees, error }, { data: settingsRow }, { data: events }, { data: reports }, { data: overtimes }, { data: relations }] = await Promise.all([
     supabase
       .from("aio_employees")
-      .select("id, name, avatar, role, custom_role, stamina, morale, leave_until, leave_reason")
+      .select("*")
       .eq("company_id", companyId)
       .eq("is_active", true)
       .order("level", { ascending: false }),
@@ -36,6 +40,12 @@ export default async function HrPage() {
     supabase.from("aio_hr_reports").select("id, summary, risks, created_at, author_id").eq("company_id", companyId).order("created_at", { ascending: false }).limit(3),
     supabase.from("aio_task_results").select("employee_id, created_at").eq("company_id", companyId).eq("stage", "overtime").gte("created_at", daysAgoIso(7)),
     supabase.from("aio_employee_relationships").select("employee_a, employee_b, affinity").eq("company_id", companyId),
+  ]);
+
+  // 연봉 · 평가 · 면담 (마이그레이션 전이면 빈 목록)
+  const [{ data: evaluations }, { data: interviews }] = await Promise.all([
+    supabase.from("aio_hr_evaluations").select("id, results, created_at").eq("company_id", companyId).order("created_at", { ascending: false }).limit(1),
+    supabase.from("aio_hr_interviews").select("id, employee_id, kind, summary, concern, recommendation, created_at").eq("company_id", companyId).order("created_at", { ascending: false }).limit(6),
   ]);
 
   if (error) {
@@ -64,6 +74,9 @@ export default async function HrPage() {
   const upcoming = (events ?? []).filter((e) => e.status === "planned");
   const past = (events ?? []).filter((e) => e.status !== "planned");
   const report = reports?.[0] ?? null;
+  const payroll = monthlyPayroll(people.map((e) => salaryOf(e)));
+  const evaluation = evaluations?.[0] ?? null;
+  const evalResults = parseEvaluation(evaluation?.results);
   // 관계 지도: 가장 친한 / 가장 불편한 쌍
   const nameOf = new Map(people.map((p) => [p.id, p.name]));
   const pairs = (relations ?? [])
@@ -75,14 +88,20 @@ export default async function HrPage() {
     <div className="grid gap-6">
       <PageHeader
         title="인사팀"
-        description="직원의 체력 · 사기를 살피고 복지 포인트로 회사 행사를 열어요. 야근 · 경고 · 반려는 컨디션을 깎고, 정시 퇴근 · 승인 · 사담 · 행사는 회복시켜요. 체력이 바닥나면 번아웃 연차, 사기가 바닥나면 스스로 퇴사해요."
+        description="직급 · 연봉 · 승진 제도를 운영하고, 직원의 체력 · 사기를 살피며 복지 포인트로 회사 행사를 열어요. 야근 · 경고 · 반려는 컨디션을 깎고, 정시 퇴근 · 승인 · 사담 · 행사는 회복시켜요. 체력이 바닥나면 번아웃 연차, 사기가 바닥나면 스스로 퇴사해요."
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Stat label="🎁 복지 포인트" value={points} hint="업무일 하나를 마칠 때마다 +10" />
         <Stat label="🔋 평균 체력" value={avg("stamina")} hint={staminaLabel(avg("stamina")).label} />
         <Stat label="😊 평균 사기" value={avg("morale")} hint={moraleLabel(avg("morale")).label} />
         <Stat label="🏖️ 오늘 연차" value={onLeaveNow.length} hint={onLeaveNow.map((e) => e.name).join(", ") || "없음"} />
+        <Stat label="💰 월 인건비" value={formatSalary(payroll)} hint={`연 ${formatSalary(payroll * 12)} · ${people.length}명`} />
+        <Stat
+          label="🎖️ 승진 후보"
+          value={people.filter((e) => e.promotion_candidate).length}
+          hint={people.filter((e) => e.promotion_candidate).map((e) => e.name).join(", ") || "없음"}
+        />
       </div>
 
       <section className="grid gap-3 rounded-xl border bg-card p-5" aria-label="인사팀장">
@@ -125,6 +144,111 @@ export default async function HrPage() {
         ) : (
           <p className="text-sm text-muted-foreground">{hrManager ? "아직 보고서가 없어요. 다음 업무일이 끝날 때 첫 보고서를 써요." : "인사팀장이 없어요. 직원 화면에서 '인사팀장'을 채용하면 주간 보고서와 제안을 받을 수 있어요."}</p>
         )}
+      </section>
+
+      <section id="career" className="grid gap-4 rounded-xl border bg-card p-5" aria-label="직급 · 연봉 체계">
+        <div>
+          <h2 className="font-semibold">📊 직급 · 연봉 · 승진 제도</h2>
+          <p className="text-xs text-muted-foreground">
+            인사팀장이 {REVIEW_CYCLE_DAYS}일마다 정기 평가를 해요: 종합 성과 → 등급(S~D) → 연봉 인상안을 CEO 결재로 올리고, 아래 승진 요건을 모두 채운 직원은 면담 후 승진 결재를 올려요.
+            유효 경고 1회마다 등급이 한 단계 내려가요. 연봉은 직급 밴드 상한을 넘지 않아서, 상한에 닿으면 승진해야 더 오를 수 있어요.
+          </p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[44rem] text-sm">
+            <thead className="text-left text-xs text-muted-foreground">
+              <tr>
+                <th className="py-1.5 pr-3 font-medium">직급</th>
+                <th className="py-1.5 pr-3 font-medium">연봉 밴드 (입사)</th>
+                <th className="py-1.5 pr-3 font-medium">다음 직급 승진 요건</th>
+                <th className="py-1.5 font-medium">인원</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...POSITIONS].reverse().map((p) => {
+                const b = SALARY_BANDS[p];
+                const req = PROMOTION_POLICY[p];
+                const members = people.filter((e) => e.position === p);
+                return (
+                  <tr key={p} className="border-t align-top">
+                    <td className="py-2 pr-3">
+                      <b>{POSITION_TITLES[p]}</b> <span className="text-xs text-muted-foreground">Lv.{POSITION_CONFIG[p].level} · {POSITION_CONFIG[p].label}</span>
+                    </td>
+                    <td className="py-2 pr-3 tabular-nums">
+                      {b.min.toLocaleString()} ~ {b.max.toLocaleString()}만원 <span className="text-xs text-muted-foreground">({b.start.toLocaleString()})</span>
+                    </td>
+                    <td className="py-2 pr-3 text-xs">
+                      {req ? (
+                        <>
+                          근속 {req.minDaysInPosition}일+ · 종합 {req.minOverall}+ · 승인율 {req.minApprovalRate}+ · 정확도 {req.minAccuracy}+ · 완료 업무 {req.minCompletedTasks}건+ · 경고 {req.maxWarnings}회
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">최고 직급</span>
+                      )}
+                    </td>
+                    <td className="py-2 text-xs">
+                      {members.length ? members.map((m) => (
+                        <Link key={m.id} href={`/employees/${m.id}`} className="mr-1.5 hover:underline">
+                          {m.name}
+                          {m.promotion_candidate ? " 🎖️" : ""}
+                        </Link>
+                      )) : <span className="text-muted-foreground">-</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="flex flex-wrap gap-1.5 text-xs">
+          {GRADE_TABLE.map((g) => (
+            <Badge key={g.grade} variant="outline">
+              {g.grade} {g.label} · 종합 {g.minOverall}+ · 인상 {Math.round(g.raise * 100)}%
+            </Badge>
+          ))}
+        </p>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid content-start gap-2">
+            <h3 className="text-sm font-semibold">최근 정기 평가{evaluation ? <span className="ml-2 text-xs font-normal text-muted-foreground">{formatDateTime(evaluation.created_at)}</span> : null}</h3>
+            {evalResults.length ? (
+              <ul className="grid gap-1.5">
+                {evalResults.map((r) => (
+                  <li key={r.employee_id} className="flex items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-1.5 text-sm">
+                    <span>
+                      {r.grade ? <Badge variant={r.grade === "S" || r.grade === "A" ? "success" : r.grade === "D" ? "danger" : "secondary"}>{r.grade}</Badge> : <Badge variant="outline">유예</Badge>} {r.name}
+                    </span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {r.grade ? `종합 ${r.overall} · ${formatSalary(r.salary_before)} → ${formatSalary(r.salary_after)}` : r.note}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">{hrManager ? "아직 정기 평가가 없어요. 다음 업무일이 끝날 때 첫 평가를 해요." : "인사팀장이 있어야 정기 평가 · 승진 심사를 해요."}</p>
+            )}
+          </div>
+          <div className="grid content-start gap-2">
+            <h3 className="text-sm font-semibold">🗣️ 최근 면담</h3>
+            {interviews?.length ? (
+              <ul className="grid gap-1.5">
+                {interviews.map((iv) => (
+                  <li key={iv.id} className="rounded-md bg-muted/60 px-3 py-1.5 text-sm">
+                    <span className="flex justify-between gap-2">
+                      <Link href={`/employees/${iv.employee_id}`} className="font-medium hover:underline">
+                        {iv.kind === "promotion" ? "🎖️" : "🫂"} {nameOf.get(iv.employee_id) ?? "퇴사자"}
+                      </Link>
+                      <span className="text-xs text-muted-foreground">{formatDate(iv.created_at, { month: "numeric", day: "numeric" })}</span>
+                    </span>
+                    <span className="block text-xs text-muted-foreground">{iv.summary}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">아직 면담 기록이 없어요. 위험 직원은 주간 보고 때, 승진 대상자는 정기 평가 때 면담해요.</p>
+            )}
+          </div>
+        </div>
       </section>
 
       <section className="grid gap-3 rounded-xl border bg-card p-5" aria-label="직원 컨디션">

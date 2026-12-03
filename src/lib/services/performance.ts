@@ -1,7 +1,8 @@
 import "server-only";
 import type { AdminSupabase } from "@/lib/supabase/admin";
-import { isPromotionCandidate, overallPerformance, score100 } from "@/lib/agents/scoring";
-import { enforceFiringRules } from "./discipline";
+import { overallPerformance, score100 } from "@/lib/agents/scoring";
+import { promotionCheck } from "@/lib/agents/career";
+import { countActiveWarnings, enforceFiringRules } from "./discipline";
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
@@ -12,7 +13,7 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
 export async function recomputeEmployeePerformance(db: AdminSupabase, companyId: string, employeeId: string, today: string) {
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const [{ data: emp }, results, tasks, approvals, trends, opps, contents, prevRating] = await Promise.all([
-    db.from("aio_employees").select("level, role, is_active, hired_at").eq("id", employeeId).eq("company_id", companyId).single(),
+    db.from("aio_employees").select("*").eq("id", employeeId).eq("company_id", companyId).single(),
     db.from("aio_task_results").select("stage, review_status, confidence").eq("company_id", companyId).eq("employee_id", employeeId).gte("created_at", since),
     db.from("aio_tasks").select("status").eq("company_id", companyId).eq("assigned_employee", employeeId).gte("created_at", since),
     db.from("aio_approvals").select("status").eq("company_id", companyId).eq("employee_id", employeeId).neq("status", "PENDING").gte("created_at", since),
@@ -65,7 +66,17 @@ export async function recomputeEmployeePerformance(db: AdminSupabase, companyId:
   if (ceoRating) overall = score100(overall * 0.8 + ceoRating * 20 * 0.2);
 
   const completedTasks = finished.filter((t) => t.status === "DONE" || t.status === "APPROVED").length;
-  const candidate = isPromotionCandidate({ overall, approvalRate, accuracy, completedTasks, level: emp.level });
+  // 승진 요건표(직급별)를 모두 채우면 승진 후보 — 인사팀장이 있으면 정기 평가 때 면담 후 결재로 올린다
+  const activeWarnings = await countActiveWarnings(db, companyId, employeeId);
+  const positionSince = emp.position_since ?? emp.hired_at;
+  const candidate = promotionCheck(emp.position, {
+    daysInPosition: (Date.now() - new Date(positionSince).getTime()) / 86_400_000,
+    overall,
+    approvalRate,
+    accuracy,
+    completedTasks,
+    activeWarnings,
+  }).eligible;
 
   await db.from("aio_employee_performance").upsert(
     {

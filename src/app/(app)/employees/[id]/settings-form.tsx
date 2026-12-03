@@ -5,7 +5,29 @@ import { toast } from "sonner";
 import { Field, Input, Textarea } from "@/components/ui/form-controls";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/app/submit-button";
-import { rateEmployee, updateEmployeeSettings, warnEmployee, type ActionState, type WarningActionState } from "../actions";
+import { adjustSalary, rateEmployee, updateEmployeeSettings, warnEmployee, type ActionState, type WarningActionState } from "../actions";
+
+/** CEO 연봉 조정 — 현 직급 밴드(min~max) 안에서만 정할 수 있다 */
+export function SalaryForm({ employeeId, current, min, max }: { employeeId: string; current: number; min: number; max: number }) {
+  const [state, action] = useActionState<ActionState, FormData>(adjustSalary.bind(null, employeeId), {});
+  useEffect(() => {
+    if (state.error) toast.error(state.error);
+    else if (state.ok) toast.success("연봉을 바꿨어요.");
+  }, [state]);
+  return (
+    <form action={action} className="grid gap-2 sm:grid-cols-[8rem_1fr_auto] sm:items-end">
+      <Field label="연봉 (만원)" hint={`${min.toLocaleString()} ~ ${max.toLocaleString()}`}>
+        <Input name="salary" type="number" min={min} max={max} step={10} defaultValue={current} required />
+      </Field>
+      <Field label="사유">
+        <Input name="reason" placeholder="예: 핵심 프로젝트 기여" maxLength={200} />
+      </Field>
+      <SubmitButton size="sm" variant="outline" className="w-fit">
+        연봉 조정
+      </SubmitButton>
+    </form>
+  );
+}
 
 /** CEO 경고 — 경고가 maxWarnings 회 쌓이면 자동 해고된다 */
 export function WarningForm({ employeeId, activeWarnings, maxWarnings }: { employeeId: string; activeWarnings: number; maxWarnings: number }) {

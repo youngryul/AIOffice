@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clamp, contentScore, growthScore, isPromotionCandidate, overallPerformance, trendScore } from "@/lib/agents/scoring";
+import { clamp, contentScore, growthScore, overallPerformance, trendScore } from "@/lib/agents/scoring";
 
 describe("trendScore", () => {
   it("applies 25/25/20/15/15 weights to a 100-point total", () => {
@@ -38,12 +38,6 @@ describe("performance & promotion", () => {
     expect(
       overallPerformance({ accuracy: 100, approvalRate: 100, usefulInsight: 100, originality: 100, taskCompletion: 100, contentPerformance: 100 }),
     ).toBe(100);
-  });
-  it("requires every promotion threshold and blocks max level", () => {
-    const ok = { overall: 80, approvalRate: 70, accuracy: 80, completedTasks: 6, level: 2 };
-    expect(isPromotionCandidate(ok)).toBe(true);
-    expect(isPromotionCandidate({ ...ok, completedTasks: 2 })).toBe(false);
-    expect(isPromotionCandidate({ ...ok, level: 6 })).toBe(false);
   });
   it("clamp handles NaN", () => {
     expect(clamp(Number.NaN, 0, 100)).toBe(0);

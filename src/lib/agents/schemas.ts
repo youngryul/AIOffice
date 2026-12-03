@@ -432,3 +432,22 @@ export const HrReportSchema = z.object({
     .describe("CEO 에게 올릴 제안 0~3개. 꼭 필요할 때만"),
 });
 export type HrReport = z.infer<typeof HrReportSchema>;
+
+/** 인사팀 면담 (승진 심사 면담 · 고충 면담) — 인사팀장이 면담 기록을 남긴다 */
+export const HrInterviewSchema = z.object({
+  dialogue: z
+    .array(
+      z.object({
+        speaker: z.enum(["hr", "employee"]).describe("hr: 인사팀장 / employee: 면담 대상 직원"),
+        text: z.string().describe("한두 문장의 말. 각자의 성격과 컨디션에 맞는 말투"),
+      }),
+    )
+    .describe("면담 대화 4~8마디. 인사팀장이 먼저 말을 꺼낸다"),
+  summary: z.string().describe("면담 요약 1~2문장 (기록에 있는 사실 + 직원이 한 말)"),
+  concern: z.string().describe("직원이 털어놓은 고민 · 요청 한 줄. 없으면 빈 문자열"),
+  hr_opinion: z.string().describe("CEO 에게 전하는 인사팀 의견 1~2문장"),
+  recommendation: z
+    .enum(["promote", "hold", "support"])
+    .describe("승진 면담이면 promote(추천) 또는 hold(신중 검토), 고충 면담이면 support"),
+});
+export type HrInterview = z.infer<typeof HrInterviewSchema>;

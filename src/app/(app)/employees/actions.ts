@@ -8,12 +8,12 @@ import { buildEmployeeRow } from "@/lib/services/employees";
 import { dismissEmployee, firedReasonText, issueWarning } from "@/lib/services/discipline";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { adjustCondition } from "@/lib/services/condition";
+import { promoteEmployee as promoteEmployeeService, setSalary } from "@/lib/services/career";
 import { CONDITION_DELTAS, CONDITION_RULES } from "@/lib/agents/condition";
-import { POSITION_CONFIG, nextPosition } from "@/lib/agents/positions";
 import { dateInTz } from "@/lib/time";
 import { toJson } from "@/lib/supabase/json";
 import { CUSTOM_ROLE_DEPARTMENTS, CUSTOM_ROLE_EMOJIS, parseCustomRoleForm, type CustomRoleDef } from "@/lib/agents/custom-role";
-import { POSITIONS, ROLES, type Department, type Position } from "@/lib/types/domain";
+import { POSITIONS, ROLES, type Department } from "@/lib/types/domain";
 
 export interface ActionState {
   error?: string;
@@ -207,32 +207,24 @@ export async function rateEmployee(employeeId: string, rating: number, notes: st
   revalidatePath(`/employees/${employeeId}`);
 }
 
-/** 승진: Level / 기본 AI 모델 / Token Budget / 권한(Authority) 이 함께 바뀐다 */
+/** 승진 (CEO 직권): Level / 기본 AI 모델 / Token Budget / 권한(Authority) / 연봉이 함께 바뀐다 */
 export async function promoteEmployee(employeeId: string) {
-  const { supabase, companyId } = await requireCompany();
-  const { data: emp } = await supabase.from("aio_employees").select("position, name").eq("id", employeeId).eq("company_id", companyId).single();
-  if (!emp) return;
-  const next = nextPosition(emp.position as Position);
-  if (!next) return;
-  const cfg = POSITION_CONFIG[next];
-  await supabase
-    .from("aio_employees")
-    .update({
-      position: next,
-      level: cfg.level,
-      token_budget: cfg.tokenBudget,
-      daily_budget: cfg.dailyBudget,
-      model: null, // 직급 기본 모델 사용 (상위 모델로 자동 업그레이드)
-      promotion_candidate: false,
-    })
-    .eq("id", employeeId)
-    .eq("company_id", companyId);
-  await supabase.from("aio_company_memory").insert({
-    company_id: companyId,
-    category: "past_decisions",
-    content: `${emp.name} 을(를) ${cfg.label} 로 승진시킴`,
-    source: "ceo",
-  });
-  await adjustCondition(createAdminClient(), companyId, [{ employeeId, delta: CONDITION_DELTAS.promoted }]);
+  const { companyId } = await requireCompany();
+  await promoteEmployeeService(createAdminClient(), companyId, employeeId, "ceo");
   revalidatePath("/", "layout");
+}
+
+/** CEO 연봉 조정 (현 직급 밴드 안으로 맞춘다) */
+export async function adjustSalary(employeeId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { companyId } = await requireCompany();
+  const amount = Number(formData.get("salary"));
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "연봉(만원)을 숫자로 입력하세요." };
+  try {
+    await setSalary(createAdminClient(), companyId, employeeId, amount, String(formData.get("reason") ?? "").trim().slice(0, 200));
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
+  revalidatePath(`/employees/${employeeId}`);
+  revalidatePath("/hr");
+  return { ok: true };
 }

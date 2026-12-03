@@ -10,7 +10,9 @@ import { resolveEmployeeTools } from "@/lib/tools";
 import { CUSTOM_ROLE_DEPARTMENTS, CUSTOM_ROLE_EMOJIS, parseCustomRole, parseCustomWork, roleTitleOf } from "@/lib/agents/custom-role";
 import { TOOL_LABELS } from "@/lib/tools/types";
 import { EMPLOYEE_STATUS_META, TASK_STATUS_LABELS } from "@/lib/labels";
-import { FIRING_RULES, PROMOTION_RULES } from "@/lib/agents/scoring";
+import { FIRING_RULES } from "@/lib/agents/scoring";
+import { POSITION_TITLES, SALARY_BANDS, bandPosition, criterionText, daysSince, formatSalary, promotionCheck, promotionSalary, salaryOf } from "@/lib/agents/career";
+import { parseTranscript } from "@/lib/agents/prompts/hr-interview";
 import type { Department, EmployeeStatus, Position, RoleKey, TaskStatus } from "@/lib/types/domain";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,7 +20,7 @@ import { ScoreBar } from "@/components/ui/misc";
 import { cn, formatDateTime, formatUsd } from "@/lib/utils";
 import { dateInTz, daysAgoIso, startOfDayInTz } from "@/lib/time";
 import { fireEmployee, promoteEmployee, revokeWarning } from "../actions";
-import { EmployeeSettingsForm, RatingForm, WarningForm } from "./settings-form";
+import { EmployeeSettingsForm, RatingForm, SalaryForm, WarningForm } from "./settings-form";
 import { CustomRoleForm } from "./custom-role-form";
 import { parseOvertime } from "@/lib/agents/prompts/overtime";
 import { affinityLabel } from "@/lib/agents/prompts/small-talk";
@@ -107,6 +109,22 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
     .eq("employee_id", id)
     .order("created_at", { ascending: false })
     .limit(8);
+  // 연봉 · 승진 (마이그레이션 전이면 기록이 빈 목록, 연봉은 직급 입사 연봉으로 표시)
+  const [{ data: salaryHistory }, { data: interviews }, { count: completed30 }] = await Promise.all([
+    supabase.from("aio_salary_history").select("id, salary_before, salary_after, kind, grade, reason, created_at").eq("company_id", companyId).eq("employee_id", id).order("created_at", { ascending: false }).limit(8),
+    supabase.from("aio_hr_interviews").select("id, kind, summary, concern, hr_opinion, recommendation, transcript, created_at").eq("company_id", companyId).eq("employee_id", id).order("created_at", { ascending: false }).limit(5),
+    supabase.from("aio_tasks").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("assigned_employee", id).in("status", ["DONE", "APPROVED"]).gte("created_at", daysAgoIso(30)),
+  ]);
+  const salary = salaryOf(e);
+  const band = SALARY_BANDS[e.position as Position];
+  const promo = promotionCheck(e.position, {
+    daysInPosition: daysSince(e.position_since ?? e.hired_at),
+    overall: Number(perf?.overall ?? e.performance_score),
+    approvalRate: Number(perf?.approval_rate ?? e.approval_rate),
+    accuracy: Number(perf?.accuracy ?? e.accuracy_score),
+    completedTasks: completed30 ?? 0,
+    activeWarnings,
+  });
   const hasCondition = typeof e.stamina === "number";
   const onLeave = hasCondition && isOnLeave(e.leave_until, dateInTz(new Date(), settings?.timezone ?? "Asia/Seoul"));
   const meta = EMPLOYEE_STATUS_META[e.status as EmployeeStatus];
@@ -137,8 +155,9 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Badge variant="outline">
-              {cfg.label} (Lv.{cfg.level})
+              {POSITION_TITLES[e.position as Position]} · {cfg.label} (Lv.{cfg.level})
             </Badge>
+            <Badge variant="secondary">💰 {formatSalary(salary)}</Badge>
             <span className={`rounded-full px-2.5 py-0.5 text-xs ${meta.tone}`}>
               {meta.emoji} {meta.label}
             </span>
@@ -157,7 +176,7 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
             {next ? (
               <form action={promoteEmployee.bind(null, e.id)}>
                 <Button variant={e.promotion_candidate ? "default" : "outline"} size="sm">
-                  {POSITION_CONFIG[next].label} 로 승진
+                  {POSITION_TITLES[next]} 로 승진
                 </Button>
               </form>
             ) : null}
@@ -354,6 +373,95 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
         </section>
       ) : null}
 
+      <section className="grid gap-4 rounded-xl border bg-card p-5" aria-label="연봉 · 승진">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="font-semibold">💼 연봉 · 승진</h2>
+            <p className="text-xs text-muted-foreground">
+              인사팀이 14일마다 정기 평가(S~D)로 연봉 조정안을 올리고, 승진 요건을 모두 채우면 면담 후 승진 결재를 올려요.{" "}
+              <Link href="/hr#career" className="text-primary hover:underline">
+                직급 · 연봉 체계 보기
+              </Link>
+            </p>
+          </div>
+        </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid content-start gap-2">
+            <div className="flex items-baseline justify-between">
+              <span className="text-2xl font-bold tabular-nums">{formatSalary(salary)}</span>
+              <span className="text-xs text-muted-foreground">
+                {POSITION_TITLES[e.position as Position]} 밴드 {formatSalary(band.min)} ~ {formatSalary(band.max)}
+              </span>
+            </div>
+            <ScoreBar value={bandPosition(salary, e.position)} />
+            <p className="text-xs text-muted-foreground">
+              밴드 안 위치 {bandPosition(salary, e.position)}%{salary >= band.max ? " · 상한 도달 — 승진해야 더 오를 수 있어요" : ""}
+            </p>
+            {e.is_active ? <SalaryForm employeeId={e.id} current={salary} min={band.min} max={band.max} /> : null}
+            {salaryHistory?.length ? (
+              <ul className="grid gap-1 text-xs">
+                {salaryHistory.map((h) => (
+                  <li key={h.id} className="flex justify-between gap-2 rounded-md bg-muted/60 px-3 py-1.5">
+                    <span>
+                      {h.kind === "promotion" ? "🎖️ 승진" : h.kind === "review" ? `📊 정기 평가${h.grade ? ` ${h.grade}` : ""}` : "✍️ CEO 조정"}
+                      {h.reason && h.kind === "ceo" ? ` — ${h.reason}` : ""}
+                    </span>
+                    <span className="shrink-0 tabular-nums">
+                      {formatSalary(h.salary_before)} → <b>{formatSalary(h.salary_after)}</b> · {formatDateTime(h.created_at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <div className="grid content-start gap-2">
+            <h3 className="text-sm font-semibold">
+              {promo.next ? `${POSITION_TITLES[promo.next]} 승진 요건` : "최고 직급이에요"}
+              {promo.next ? (
+                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                  {promo.criteria.filter((c) => c.ok).length}/{promo.criteria.length} 충족 · 승진 시 연봉 {formatSalary(promotionSalary(salary, promo.next))}
+                </span>
+              ) : null}
+            </h3>
+            {promo.criteria.length ? (
+              <ul className="grid gap-1 text-sm">
+                {promo.criteria.map((c) => (
+                  <li key={c.key} className={cn("flex items-center gap-2", c.ok ? "" : "text-muted-foreground")}>
+                    <span aria-hidden>{c.ok ? "✅" : "⬜"}</span>
+                    {criterionText(c)}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {promo.eligible ? <p className="text-xs text-emerald-700 dark:text-emerald-400">요건을 모두 채웠어요. 다음 정기 평가 때 인사팀이 면담 후 승진 결재를 올려요.</p> : null}
+          </div>
+        </div>
+        {interviews?.length ? (
+          <div className="grid gap-2">
+            <h3 className="text-sm font-semibold">🗣️ 인사팀 면담 기록</h3>
+            {interviews.map((iv) => (
+              <details key={iv.id} className="rounded-lg bg-muted/60 p-3 text-sm">
+                <summary className="cursor-pointer">
+                  {iv.kind === "promotion" ? "🎖️ 승진 심사 면담" : "🫂 고충 면담"}
+                  {iv.kind === "promotion" ? <Badge variant={iv.recommendation === "promote" ? "success" : "warning"} className="ml-2">{iv.recommendation === "promote" ? "추천" : "신중 검토"}</Badge> : null}
+                  <span className="ml-2 text-xs text-muted-foreground">{formatDateTime(iv.created_at)}</span>
+                  <span className="block text-muted-foreground">{iv.summary}</span>
+                </summary>
+                <ul className="mt-2 grid gap-1">
+                  {parseTranscript(iv.transcript).map((l, i) => (
+                    <li key={i} className={cn("rounded-md px-3 py-1.5", l.speaker === "hr" ? "bg-card" : "bg-primary/10")}>
+                      <b className="text-xs">{l.speaker === "hr" ? "인사팀장" : e.name}</b> {l.text}
+                    </li>
+                  ))}
+                </ul>
+                {iv.concern ? <p className="mt-2 text-xs">💬 직원 고민: {iv.concern}</p> : null}
+                {iv.hr_opinion ? <p className="text-xs">🤝 인사팀 의견: {iv.hr_opinion}</p> : null}
+              </details>
+            ))}
+          </div>
+        ) : null}
+      </section>
+
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="grid content-start gap-3 rounded-xl border bg-card p-5">
           <h2 className="text-sm font-semibold">성과 (최근 30일)</h2>
@@ -367,9 +475,6 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
               <ScoreBar value={Number(v)} />
             </div>
           ))}
-          <p className="text-xs text-muted-foreground">
-            승진 기준: 종합 {PROMOTION_RULES.minOverall}+ · 승인율 {PROMOTION_RULES.minApprovalRate}+ · 정확도 {PROMOTION_RULES.minAccuracy}+ · 완료 업무 {PROMOTION_RULES.minCompletedTasks}건+
-          </p>
           <h3 className="mt-2 text-sm font-semibold">CEO 평가</h3>
           <RatingForm employeeId={e.id} current={perf?.ceo_rating ?? null} />
         </section>
