@@ -825,6 +825,50 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"aio_instagram_connections": {
+                  Row: {
+                    "access_token_enc": string,"api_host": string,"company_id": string,"connected_at": string,"id": string,"ig_user_id": string,"last_error": string | null,"profile_picture_url": string | null,"status": string,"updated_at": string,"username": string | null
+                  }
+                  Insert: {
+                    "access_token_enc": string,"api_host"?: string,"company_id": string,"connected_at"?: string,"id"?: string,"ig_user_id": string,"last_error"?: string | null,"profile_picture_url"?: string | null,"status"?: string,"updated_at"?: string,"username"?: string | null
+                  }
+                  Update: {
+                    "access_token_enc"?: string,"api_host"?: string,"company_id"?: string,"connected_at"?: string,"id"?: string,"ig_user_id"?: string,"last_error"?: string | null,"profile_picture_url"?: string | null,"status"?: string,"updated_at"?: string,"username"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_instagram_connections_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: true
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"aio_instagram_publishes": {
+                  Row: {
+                    "caption": string,"company_id": string,"content_idea_id": string,"created_at": string,"error": string | null,"id": string,"ig_media_id": string | null,"image_paths": string[],"image_urls": string[],"permalink": string | null,"published_at": string | null,"status": string,"updated_at": string
+                  }
+                  Insert: {
+                    "caption"?: string,"company_id": string,"content_idea_id": string,"created_at"?: string,"error"?: string | null,"id"?: string,"ig_media_id"?: string | null,"image_paths"?: string[],"image_urls"?: string[],"permalink"?: string | null,"published_at"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "caption"?: string,"company_id"?: string,"content_idea_id"?: string,"created_at"?: string,"error"?: string | null,"id"?: string,"ig_media_id"?: string | null,"image_paths"?: string[],"image_urls"?: string[],"permalink"?: string | null,"published_at"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "aio_instagram_publishes_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "aio_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "aio_instagram_publishes_content_idea_id_fkey"
+      columns: ["content_idea_id"]
+isOneToOne: false
+      referencedRelation: "aio_content_ideas"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"aio_meetings": {
                   Row: {
                     "company_id": string,"coordinator_id": string | null,"created_at": string,"ended_at": string | null,"id": string,"project_id": string | null,"rounds": number,"run_id": string | null,"started_at": string,"status": string,"topic": string,"type": string

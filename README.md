@@ -22,12 +22,13 @@ AI 직원들이 정해진 업무시간에 출근해서 **조사 → 팩트체크
 3. [Supabase 설정](#supabase-설정)
 4. [OpenAI API 설정](#openai-api-설정)
 5. [Notion Integration 설정](#notion-integration-설정)
-6. [Vercel 배포](#vercel-배포)
-7. [Cron 설정 (REAL MODE / Notion Sync)](#cron-설정)
-8. [AI 업무 프로세스](#ai-업무-프로세스)
-9. [프로젝트 구조](#프로젝트-구조)
-10. [테스트](#테스트)
-11. [문제 해결](#문제-해결)
+6. [Instagram 게시 설정](#instagram-게시-설정)
+7. [Vercel 배포](#vercel-배포)
+8. [Cron 설정 (REAL MODE / Notion Sync)](#cron-설정)
+9. [AI 업무 프로세스](#ai-업무-프로세스)
+10. [프로젝트 구조](#프로젝트-구조)
+11. [테스트](#테스트)
+12. [문제 해결](#문제-해결)
 
 아키텍처 상세는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 를 참고하세요.
 
@@ -249,6 +250,25 @@ APP_ENCRYPTION_KEY=...   # 토큰 암호화
 - 업무 사이클이 끝나면 Brief / 트렌드 / 사업기회 / 콘텐츠 / 회의록이 큐에 적재되고, CEO 결재 시 CEO Decisions 가 적재됩니다.
 - Cron(`/api/cron/tick`)이 주기적으로 처리하며, Notion 화면의 "지금 동기화" 로 즉시 처리할 수 있습니다.
 - 연결 전에 쌓인 데이터는 "최근 30일 데이터 전체 동기화" 로 한 번에 보낼 수 있습니다.
+
+---
+
+## Instagram 게시 설정
+
+콘텐츠 공장의 Instagram 캐러셀을 **미리보기로 확인한 뒤 버튼 한 번으로 게시**합니다. 사람이 게시 버튼을 누르기 전에는 아무것도 올라가지 않습니다.
+
+1. Instagram 계정을 **비즈니스 또는 크리에이터** 계정으로 전환합니다.
+2. [Meta for Developers](https://developers.facebook.com/) 에서 앱을 만들고 **Instagram API (Instagram 로그인)** 제품을 추가합니다.
+   권한: `instagram_business_basic`, `instagram_business_content_publish`
+3. 앱 화면에서 계정을 추가하고 **액세스 토큰 생성** → 장기 토큰(`IG...`)을 복사합니다.
+   (Facebook 로그인 토큰 `EAA...` 도 됩니다. 이때는 페이지에 연결된 Instagram 비즈니스 계정 ID 를 함께 입력합니다.)
+4. 콘텐츠 상세 → **Instagram 게시 미리보기** → 토큰을 붙여 넣어 연결합니다 (`APP_ENCRYPTION_KEY` 로 암호화 저장).
+5. **게시 미리보기 만들기** → 슬라이드가 1080×1350 JPEG 로 렌더되어 Storage 버킷 `aio-instagram`(public)에 올라갑니다.
+   화면에는 이 파일이 그대로 보이므로 보이는 것이 곧 올라가는 것입니다. 캡션은 게시 전에 고칠 수 있습니다.
+6. **Instagram 에 게시** → 컨테이너 생성 → 처리 대기 → `media_publish`. 성공하면 게시물 링크가 성과 기록에 남고 콘텐츠 상태가 `PUBLISHED` 가 됩니다.
+
+> Instagram 서버가 이미지 URL 을 직접 내려받기 때문에 **로컬 Supabase(127.0.0.1) 이미지로는 게시할 수 없습니다.** 미리보기까지만 되고, 실제 게시는 클라우드 Supabase 에서 하세요.
+> 장기 토큰은 60일 뒤 만료됩니다. 만료되면 같은 화면에서 다시 연결하세요. API 게시는 계정당 24시간에 100건까지입니다.
 
 ---
 

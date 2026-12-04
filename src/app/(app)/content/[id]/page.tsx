@@ -5,6 +5,7 @@ import { requireCompany } from "@/lib/services/session";
 import { CONTENT_STATUS_LABELS, PLATFORM_LABELS } from "@/lib/labels";
 import { CONTENT_STATUSES, type Platform } from "@/lib/types/domain";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ScoreBar } from "@/components/ui/misc";
 import { StatusSelect } from "@/components/app/status-select";
 import { DesignGuidePanel } from "@/components/app/build-design-panels";
@@ -72,6 +73,11 @@ export default async function ContentDetailPage({ params }: { params: Promise<{ 
             </p>
           </div>
           <div className="flex items-center gap-3">
+            {c.platform === "instagram" ? (
+              <Button asChild size="sm" className="bg-gradient-to-r from-pink-500 to-violet-600 text-white hover:opacity-90">
+                <Link href={`/content/${c.id}/instagram`}>Instagram 게시 미리보기</Link>
+              </Button>
+            ) : null}
             <StatusSelect label="상태" value={c.status} options={CONTENT_STATUSES.map((s) => ({ value: s, label: CONTENT_STATUS_LABELS[s] }))} action={setContentStatus.bind(null, c.id)} />
             <div className="text-right">
               <p className="text-xs text-muted-foreground">콘텐츠 점수</p>
