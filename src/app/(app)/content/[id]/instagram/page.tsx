@@ -98,7 +98,7 @@ export default async function InstagramPublishPage({ params }: { params: Promise
 
       <section className="grid gap-2 rounded-xl border bg-card p-4">
         <h2 className="text-sm font-semibold">소개 캐릭터</h2>
-        <p className="text-xs text-muted-foreground">캐릭터를 올리면 모든 슬라이드에서 캐릭터가 말풍선으로 내용을 소개합니다. 회사 전체 콘텐츠에 같이 쓰입니다.</p>
+        <p className="text-xs text-muted-foreground">캐릭터를 올리면 슬라이드마다 AI 가 내용에 맞는 표정 · 포즈 · 옷으로 캐릭터를 다시 그려 말풍선으로 소개합니다 (1장당 이미지 1장 추가 비용). 회사 전체 콘텐츠에 같이 쓰입니다.</p>
         <MascotForm contentId={id} mascotUrl={mascotUrl} />
       </section>
 

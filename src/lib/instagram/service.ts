@@ -5,7 +5,7 @@ import { errorMessage } from "@/lib/ai/errors";
 import { buildCaption, buildSlideSpecs, isPrivateUrl, validateCaption, type InstagramContentBody } from "./post";
 import sharp from "sharp";
 import { renderSlideJpeg, type MascotImage } from "./render";
-import { generateSlideImage } from "./image";
+import { drawCharacterPose, generateSlideImage } from "./image";
 import { env } from "@/lib/env";
 import { getCompanyInstagram, publishImages } from "./api";
 
@@ -47,23 +47,36 @@ export async function prepareInstagramDraft(db: AdminSupabase, companyId: string
     }
   }
 
-  // 슬라이드마다 배경 이미지를 동시에 생성한다. 실패한 장은 글 중심 디자인으로 대체하고 경고로 알린다.
+  // 슬라이드마다 배경 이미지와 (캐릭터가 있으면) 상황에 맞는 캐릭터 그림을 동시에 만든다.
+  // 배경이 실패한 장은 글 중심 디자인, 캐릭터가 실패한 장은 원본 캐릭터로 대체하고 경고로 알린다.
   let backgrounds: (Buffer | null)[] = specs.map(() => null);
+  let characters: (MascotImage | null)[] = specs.map(() => mascot);
   if (!env().OPENAI_API_KEY) {
     warnings.push("OPENAI_API_KEY 가 없어 이미지 없이 글 중심으로 만들었습니다.");
   } else {
     const caller = { companyId, timezone: settings?.timezone ?? "Asia/Seoul", employeeId: guide?.designer?.id ?? null };
-    const results = await Promise.allSettled(specs.map((spec) => generateSlideImage(db, caller, spec.imagePrompt, spec.index + 1)));
-    backgrounds = results.map((r) => (r.status === "fulfilled" ? r.value : null));
-    const failed = results.flatMap((r, i) => (r.status === "rejected" ? [`${i + 1}번(${errorMessage(r.reason).slice(0, 80)})`] : []));
-    if (failed.length) warnings.push(`이미지 생성 실패로 글 중심으로 만든 슬라이드: ${failed.join(", ")}`);
+    const failMsg = (r: PromiseRejectedResult, i: number) => `${i + 1}번(${errorMessage(r.reason).slice(0, 80)})`;
+    const [bgResults, charResults] = await Promise.all([
+      Promise.allSettled(specs.map((spec) => generateSlideImage(db, caller, spec.imagePrompt, spec.index + 1))),
+      mascot
+        ? Promise.allSettled(specs.map((spec) => drawCharacterPose(db, caller, mascot, spec.characterPrompt, spec.index + 1)))
+        : Promise.resolve(null),
+    ]);
+    backgrounds = bgResults.map((r) => (r.status === "fulfilled" ? r.value : null));
+    const bgFailed = bgResults.flatMap((r, i) => (r.status === "rejected" ? [failMsg(r, i)] : []));
+    if (bgFailed.length) warnings.push(`배경 이미지 생성 실패로 글 중심으로 만든 슬라이드: ${bgFailed.join(", ")}`);
+    if (charResults) {
+      characters = charResults.map((r) => (r.status === "fulfilled" ? r.value : mascot));
+      const charFailed = charResults.flatMap((r, i) => (r.status === "rejected" ? [failMsg(r, i)] : []));
+      if (charFailed.length) warnings.push(`캐릭터를 새로 그리지 못해 원본 캐릭터를 쓴 슬라이드: ${charFailed.join(", ")}`);
+    }
   }
 
   const stamp = Date.now();
   const paths: string[] = [];
   const urls: string[] = [];
   for (const spec of specs) {
-    const jpeg = await renderSlideJpeg(spec, backgrounds[spec.index], mascot);
+    const jpeg = await renderSlideJpeg(spec, backgrounds[spec.index], characters[spec.index]);
     const path = `${companyId}/${contentId}/${stamp}-${spec.index + 1}.jpg`;
     const { error } = await db.storage.from(INSTAGRAM_BUCKET).upload(path, jpeg, { contentType: "image/jpeg", upsert: true });
     if (error) throw new Error(`이미지 업로드 실패: ${error.message}`);

@@ -112,3 +112,20 @@ describe("isPrivateUrl", () => {
     expect(isPrivateUrl("https://abc.supabase.co/storage/v1/object/public/aio-instagram/x.jpg")).toBe(false);
   });
 });
+
+describe("buildCharacterPrompt", () => {
+  it("슬라이드 문구 · 주제를 넣고, 정체성 유지 · 흰 배경 · 글자 금지를 요구한다", () => {
+    const specs = buildSlideSpecs({ title: "제목", hook: null, body: { carousel_title: "AI 툴 5가지", slides: ["표지 문구", "중간 문구", "마지막 문구"] } }, null, null);
+    for (const s of specs) {
+      expect(s.characterPrompt).toContain("AI 툴 5가지");
+      expect(s.characterPrompt).toContain("same character");
+      expect(s.characterPrompt).toContain("white background");
+      expect(s.characterPrompt).toContain("No text");
+    }
+    expect(specs[1].characterPrompt).toContain('"중간 문구"');
+    // 장 위치에 따라 역할이 다르다: 표지 = 인사 · 소개, 마지막 = 마무리
+    expect(specs[0].characterPrompt).toContain("cover");
+    expect(specs[1].characterPrompt).toContain("middle slide");
+    expect(specs[2].characterPrompt).toContain("last slide");
+  });
+});

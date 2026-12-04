@@ -43,6 +43,8 @@ export interface SlideSpec {
   handle: string | null;
   /** 배경 이미지 생성 프롬프트 (영어 · 글자 없는 장면) */
   imagePrompt: string;
+  /** 소개 캐릭터를 이 장의 상황(표정 · 포즈 · 옷)에 맞게 다시 그리는 프롬프트 */
+  characterPrompt: string;
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -130,8 +132,36 @@ export function buildSlideSpecs(
       theme,
       handle,
       imagePrompt: buildImagePrompt(guide, idea.body, i, full, theme),
+      characterPrompt: buildCharacterPrompt({ topic: idea.body.carousel_title?.trim() || idea.title, line: full, index: i, total: texts.length, mood: guide?.mood_keywords ?? [] }),
     };
   });
+}
+
+/** 슬라이드 위치에 따른 캐릭터의 역할 (표지는 인사 · 소개, 마지막은 마무리 · 응원) */
+function characterRole(index: number, total: number): string {
+  if (index === 0) return "It is the cover: the character greets the audience and proudly introduces today's topic, full of energy.";
+  if (index === total - 1 && total > 1) return "It is the last slide: the character wraps up warmly, e.g. cheering the viewer on, waving, or encouraging them to save the post.";
+  return "It is a middle slide: the character explains this point like an enthusiastic presenter, acting it out.";
+}
+
+/**
+ * 참조 그림의 캐릭터를 이 슬라이드 상황에 맞게 다시 그리는 프롬프트.
+ * 정체성(체형 · 색 · 선 · 질감 · 얼굴 그리는 방식)은 지키고, 표정 · 포즈 · 옷 · 소품만 바꾼다.
+ * 흰 배경으로 받아 서버에서 배경을 지운다 (투명 배경 출력은 모델마다 지원이 달라서).
+ */
+export function buildCharacterPrompt(p: { topic: string; line: string; index: number; total: number; mood: string[] }): string {
+  return [
+    "Redraw the character from the reference image as a single full-body sticker illustration.",
+    "Keep its identity exactly the same: same body shape and proportions, same colors, same hand-drawn outline and texture, same simple way of drawing the eyes, cheeks and mouth. It must clearly be the same character.",
+    `Instagram carousel topic (Korean): "${p.topic}".`,
+    `The character is presenting this line on slide ${p.index + 1} of ${p.total} (Korean): "${p.line}".`,
+    characterRole(p.index, p.total),
+    "Change ONLY its expression, pose, outfit and props to act out this line: a lively, exaggerated expression that matches the emotion; a dynamic pose (pointing, jumping, holding something up, thinking, celebrating, etc.); a small outfit or accessory and one or two props that fit the situation (e.g. a tiny suit and laptop for work, a party hat for celebration, glasses and a pointer for explaining).",
+    p.mood.length ? `Overall mood: ${p.mood.join(", ")}.` : "",
+    "Plain pure white background, the character centered with some margin, nothing else in the scene. No text, no letters, no speech bubbles, no shadows on the ground.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** '#태그' 형태로 정규화 · 중복 제거 · 최대 30개 */
