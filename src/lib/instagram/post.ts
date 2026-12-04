@@ -20,7 +20,10 @@ export interface InstagramContentBody {
   caption?: string | null;
   cta?: string | null;
   hashtags?: string[];
+  image_prompt?: string | null;
 }
+
+type GuideForSlides = Pick<StoredDesignGuide, "color_palette" | "thumbnail_text" | "layout" | "image_prompts" | "mood_keywords" | "avoid">;
 
 export interface SlideTheme {
   background: string;
@@ -34,9 +37,12 @@ export interface SlideSpec {
   kind: "cover" | "body";
   /** 표지에만: 캐러셀 제목 (작은 머리글) */
   eyebrow: string | null;
+  /** 이미지 위에 얹는 짧은 문구 (이미지가 주인공, 글은 보조) */
   text: string;
   theme: SlideTheme;
   handle: string | null;
+  /** 배경 이미지 생성 프롬프트 (영어 · 글자 없는 장면) */
+  imagePrompt: string;
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -71,25 +77,61 @@ export function themeFromGuide(guide: Pick<StoredDesignGuide, "color_palette"> |
   return { background, text, accent };
 }
 
+const SLIDE_PREFIX = /^(slide|슬라이드)\s*\d+\s*[:.)\-–]\s*/i;
+
+/** 디자이너 레이아웃에서 i 번째 슬라이드 항목 찾기 ('슬라이드 3' 처럼 번호가 있으면 번호 우선) */
+function layoutFor(guide: GuideForSlides | null, i: number) {
+  const layout = guide?.layout ?? [];
+  return layout.find((l) => new RegExp(`(slide|슬라이드)\\s*${i + 1}(?!\\d)`, "i").test(l.section)) ?? layout[i] ?? null;
+}
+
+/**
+ * 배경 이미지 프롬프트. 모든 슬라이드가 같은 스타일 문장으로 시작해 캐러셀이 한 세트처럼 보이게 하고,
+ * 장면 설명은 디자이너의 슬라이드별 visual(없으면 슬라이드 문구)로 바꾼다. 글자는 넣지 않는다 (한글이 깨지므로 문구는 따로 얹는다).
+ */
+export function buildImagePrompt(guide: GuideForSlides | null, body: InstagramContentBody, i: number, slideText: string, theme: SlideTheme): string {
+  const style = guide?.image_prompts?.[0]?.trim() || body.image_prompt?.trim() || "Clean modern editorial photography, soft natural light";
+  const scene = layoutFor(guide, i)?.visual?.trim() || `A visual metaphor for: ${slideText}`;
+  const mood = guide?.mood_keywords?.length ? `Mood: ${guide.mood_keywords.join(", ")}.` : "";
+  const avoid = guide?.avoid?.length ? `Avoid: ${guide.avoid.join("; ")}.` : "";
+  return [
+    `Style: ${style}.`,
+    `Scene: ${scene}.`,
+    mood,
+    `Color palette leaning on ${theme.background}, ${theme.accent} and ${theme.text}.`,
+    "Vertical 4:5 Instagram carousel image, the image itself must tell the story. Keep the bottom third calmer so a short caption can sit on top.",
+    "Absolutely no text, letters, words, numbers, logos, UI or watermarks in the image.",
+    avoid,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** 원고의 슬라이드 문구 → 이미지 사양. 슬라이드가 없으면 제목/훅으로 한 장. */
 export function buildSlideSpecs(
   idea: { title: string; hook: string | null; body: InstagramContentBody },
-  guide: Pick<StoredDesignGuide, "color_palette" | "thumbnail_text"> | null,
+  guide: GuideForSlides | null,
   handle: string | null,
 ): SlideSpec[] {
   const theme = themeFromGuide(guide);
-  const texts = (idea.body.slides ?? []).map((s) => s.trim()).filter(Boolean).slice(0, IG_LIMITS.carouselMax);
+  const texts = (idea.body.slides ?? []).map((s) => s.trim().replace(SLIDE_PREFIX, "")).filter(Boolean).slice(0, IG_LIMITS.carouselMax);
   if (!texts.length) texts.push(guide?.thumbnail_text?.trim() || idea.hook?.trim() || idea.title);
   const eyebrow = idea.body.carousel_title?.trim() || null;
-  return texts.map((text, i) => ({
-    index: i,
-    total: texts.length,
-    kind: i === 0 ? "cover" : "body",
-    eyebrow: i === 0 && eyebrow && eyebrow !== text ? eyebrow : null,
-    text: text.replace(/^(slide|슬라이드)\s*\d+\s*[:.)\-–]\s*/i, ""),
-    theme,
-    handle,
-  }));
+  return texts.map((full, i) => {
+    // 이미지 위 문구는 짧게: 표지는 디자이너 썸네일 문구, 나머지는 디자이너가 줄인 화면 문구가 더 짧으면 그것을 쓴다
+    const designed = (i === 0 ? guide?.thumbnail_text?.trim() : "") || layoutFor(guide, i)?.text?.trim().replace(SLIDE_PREFIX, "") || "";
+    const text = designed && designed.length < full.length ? designed : full;
+    return {
+      index: i,
+      total: texts.length,
+      kind: i === 0 ? "cover" : "body",
+      eyebrow: i === 0 && eyebrow && eyebrow !== text ? eyebrow : null,
+      text,
+      theme,
+      handle,
+      imagePrompt: buildImagePrompt(guide, idea.body, i, full, theme),
+    };
+  });
 }
 
 /** '#태그' 형태로 정규화 · 중복 제거 · 최대 30개 */

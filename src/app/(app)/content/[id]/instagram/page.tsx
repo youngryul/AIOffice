@@ -4,12 +4,13 @@ import { notFound } from "next/navigation";
 import { requireCompany } from "@/lib/services/session";
 import { featureFlags } from "@/lib/env";
 import { isPrivateUrl } from "@/lib/instagram/post";
+import { INSTAGRAM_BUCKET } from "@/lib/instagram/constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { formatDateTime } from "@/lib/utils";
 import { disconnectInstagram } from "./actions";
-import { ConnectForm, DraftPanel, PrepareButton } from "./instagram-panels";
+import { ConnectForm, DraftPanel, MascotForm, PrepareButton } from "./instagram-panels";
 
 export const metadata: Metadata = { title: "Instagram 게시" };
 // 게시(컨테이너 생성 → 처리 대기 → publish)가 수십 초 걸릴 수 있다
@@ -17,7 +18,7 @@ export const maxDuration = 120;
 
 export default async function InstagramPublishPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase, companyId } = await requireCompany();
+  const { supabase, companyId, settings } = await requireCompany();
   const [{ data: idea }, { data: conn }, { data: drafts }] = await Promise.all([
     supabase.from("aio_content_ideas").select("id, title, platform, status").eq("id", id).eq("company_id", companyId).maybeSingle(),
     // 사용자 세션: access_token_enc 컬럼은 SELECT 권한 자체가 없다
@@ -25,6 +26,9 @@ export default async function InstagramPublishPage({ params }: { params: Promise
     supabase.from("aio_instagram_publishes").select("*").eq("company_id", companyId).eq("content_idea_id", id).order("created_at", { ascending: false }).limit(5),
   ]);
   if (!idea) notFound();
+  const mascotUrl = settings.instagram_mascot_path
+    ? supabase.storage.from(INSTAGRAM_BUCKET).getPublicUrl(settings.instagram_mascot_path).data.publicUrl
+    : null;
 
   const back = (
     <Link href={`/content/${id}`} className="text-xs text-muted-foreground hover:text-foreground">
@@ -92,6 +96,12 @@ export default async function InstagramPublishPage({ params }: { params: Promise
         )}
       </section>
 
+      <section className="grid gap-2 rounded-xl border bg-card p-4">
+        <h2 className="text-sm font-semibold">소개 캐릭터</h2>
+        <p className="text-xs text-muted-foreground">캐릭터를 올리면 모든 슬라이드에서 캐릭터가 말풍선으로 내용을 소개합니다. 회사 전체 콘텐츠에 같이 쓰입니다.</p>
+        <MascotForm contentId={id} mascotUrl={mascotUrl} />
+      </section>
+
       {draft ? (
         <>
           {draft.status === "failed" && draft.error ? (
@@ -112,7 +122,7 @@ export default async function InstagramPublishPage({ params }: { params: Promise
         </>
       ) : published.length ? null : (
         <EmptyState icon="📷" title="아직 미리보기가 없습니다">
-          &lsquo;게시 미리보기 만들기&rsquo;를 누르면 원고의 슬라이드를 디자이너 색상으로 1080×1350 이미지로 만들고, 캡션 · CTA · 해시태그를 합칩니다.
+          &lsquo;게시 미리보기 만들기&rsquo;를 누르면 디자이너 가이드의 장면 설명으로 슬라이드마다 AI 이미지를 만들고(1장당 약 $0.04), 그 위에 짧은 문구를 얹어 1080×1350 으로 완성합니다. 캡션 · CTA · 해시태그도 합칩니다.
         </EmptyState>
       )}
 

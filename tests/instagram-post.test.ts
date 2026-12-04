@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildCaption, buildSlideSpecs, contrastRatio, IG_LIMITS, isPrivateUrl, normalizeHashtags, themeFromGuide, validateCaption } from "@/lib/instagram/post";
 
+const emptyGuide = { color_palette: [], thumbnail_text: "", layout: [], image_prompts: [], mood_keywords: [], avoid: [] };
+
 describe("normalizeHashtags", () => {
   it("'#' 를 붙이고 공백으로 묶인 태그를 나누며 대소문자 무시 중복 제거", () => {
     expect(normalizeHashtags(["AI", "#바이브코딩", "#ai", "생산성 #툴"])).toEqual(["#AI", "#바이브코딩", "#생산성", "#툴"]);
@@ -65,8 +67,40 @@ describe("buildSlideSpecs", () => {
     expect(specs[0].handle).toBe("aioffice");
   });
   it("슬라이드가 없으면 썸네일 문구 → 훅 → 제목 순으로 한 장", () => {
-    expect(buildSlideSpecs({ title: "제목", hook: "훅", body: {} }, { color_palette: [], thumbnail_text: "썸네일" }, null)[0].text).toBe("썸네일");
+    expect(buildSlideSpecs({ title: "제목", hook: "훅", body: {} }, { ...emptyGuide, thumbnail_text: "썸네일" }, null)[0].text).toBe("썸네일");
     expect(buildSlideSpecs({ title: "제목", hook: null, body: {} }, null, null)[0].text).toBe("제목");
+  });
+  it("이미지 위 문구는 디자이너가 줄인 문구가 더 짧으면 그것을 쓴다", () => {
+    const guide = {
+      ...emptyGuide,
+      thumbnail_text: "AI 툴 5가지",
+      layout: [
+        { section: "슬라이드 2", visual: "a laptop on a desk at sunset", text: "회의록은 AI 가" },
+        { section: "슬라이드 1", visual: "a person leaving office early", text: "" },
+      ],
+    };
+    const specs = buildSlideSpecs({ title: "t", hook: null, body: { slides: ["퇴근을 앞당긴 AI 툴 5가지를 소개합니다", "회의록은 이제 AI 가 씁니다. 녹음만 켜 두세요."] } }, guide, null);
+    expect(specs.map((s) => s.text)).toEqual(["AI 툴 5가지", "회의록은 AI 가"]);
+    // 장면 설명은 '슬라이드 N' 번호로 찾는다 (순서가 섞여 있어도)
+    expect(specs[0].imagePrompt).toContain("a person leaving office early");
+    expect(specs[1].imagePrompt).toContain("a laptop on a desk at sunset");
+  });
+});
+
+describe("buildImagePrompt", () => {
+  it("모든 장이 같은 스타일로 시작하고 글자 금지 문구를 넣는다", () => {
+    const guide = { ...emptyGuide, image_prompts: ["Warm film photography"], mood_keywords: ["calm", "hopeful"] };
+    const specs = buildSlideSpecs({ title: "t", hook: null, body: { slides: ["하나", "둘"] } }, guide, null);
+    for (const s of specs) {
+      expect(s.imagePrompt.startsWith("Style: Warm film photography.")).toBe(true);
+      expect(s.imagePrompt).toContain("no text");
+      expect(s.imagePrompt).toContain("calm, hopeful");
+    }
+    expect(specs[1].imagePrompt).toContain("A visual metaphor for: 둘");
+  });
+  it("디자이너 가이드가 없으면 기획자의 image_prompt 를 스타일로 쓴다", () => {
+    const [s] = buildSlideSpecs({ title: "t", hook: null, body: { slides: ["하나"], image_prompt: "Isometric 3D illustration" } }, null, null);
+    expect(s.imagePrompt).toContain("Style: Isometric 3D illustration.");
   });
 });
 

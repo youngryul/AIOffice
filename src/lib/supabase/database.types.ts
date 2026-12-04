@@ -212,13 +212,13 @@ isOneToOne: false
                   ]
                 },"aio_company_settings": {
                   Row: {
-                    "welfare_points": number,"ai_enabled": boolean,"company_id": string,"monthly_budget_usd": number,"notion_auto_sync": boolean,"schedule": NonNullable<Json>,"timezone": string,"updated_at": string,"work_mode": string,"workdays": (number)[]
+                    "instagram_mascot_path": string | null,"welfare_points": number,"ai_enabled": boolean,"company_id": string,"monthly_budget_usd": number,"notion_auto_sync": boolean,"schedule": NonNullable<Json>,"timezone": string,"updated_at": string,"work_mode": string,"workdays": (number)[]
                   }
                   Insert: {
-                    "welfare_points"?: number,"ai_enabled"?: boolean,"company_id": string,"monthly_budget_usd"?: number,"notion_auto_sync"?: boolean,"schedule"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"work_mode"?: string,"workdays"?: (number)[]
+                    "instagram_mascot_path"?: string | null,"welfare_points"?: number,"ai_enabled"?: boolean,"company_id": string,"monthly_budget_usd"?: number,"notion_auto_sync"?: boolean,"schedule"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"work_mode"?: string,"workdays"?: (number)[]
                   }
                   Update: {
-                    "welfare_points"?: number,"ai_enabled"?: boolean,"company_id"?: string,"monthly_budget_usd"?: number,"notion_auto_sync"?: boolean,"schedule"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"work_mode"?: string,"workdays"?: (number)[]
+                    "instagram_mascot_path"?: string | null,"welfare_points"?: number,"ai_enabled"?: boolean,"company_id"?: string,"monthly_budget_usd"?: number,"notion_auto_sync"?: boolean,"schedule"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"work_mode"?: string,"workdays"?: (number)[]
                   }
                   Relationships: [
                     {

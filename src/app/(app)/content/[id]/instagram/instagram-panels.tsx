@@ -7,7 +7,7 @@ import { Field, Input, Textarea } from "@/components/ui/form-controls";
 import { SubmitButton } from "@/components/app/submit-button";
 import { cn } from "@/lib/utils";
 import { IG_LIMITS, validateCaption } from "@/lib/instagram/post";
-import { connectInstagram, prepareDraft, publishDraft, saveCaption, type InstagramActionState } from "./actions";
+import { connectInstagram, prepareDraft, publishDraft, removeMascot, saveCaption, uploadMascot, type InstagramActionState } from "./actions";
 
 function useResultToast(state: InstagramActionState) {
   useEffect(() => {
@@ -34,12 +34,44 @@ export function ConnectForm({ contentId }: { contentId: string }) {
   );
 }
 
+export function MascotForm({ contentId, mascotUrl }: { contentId: string; mascotUrl: string | null }) {
+  const [state, action] = useActionState<InstagramActionState, FormData>(uploadMascot.bind(null, contentId), {});
+  useResultToast(state);
+  return (
+    <div className="flex flex-wrap items-center gap-4">
+      <div className="flex size-24 items-center justify-center rounded-xl border bg-[repeating-conic-gradient(#e5e7eb_0_25%,transparent_0_50%)] bg-[length:16px_16px]">
+        {mascotUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={mascotUrl} alt="소개 캐릭터" className="max-h-20 max-w-20 object-contain" />
+        ) : (
+          <span className="text-xs text-muted-foreground">없음</span>
+        )}
+      </div>
+      <form action={action} className="flex flex-wrap items-end gap-2">
+        <Field label="캐릭터 그림" hint="흰 배경 또는 투명 배경 PNG · JPG · WEBP (8MB 이하). 흰 배경은 자동으로 지웁니다.">
+          <Input name="mascot" type="file" accept="image/png,image/jpeg,image/webp" required />
+        </Field>
+        <SubmitButton size="sm" className="h-9" pendingText="배경 지우는 중…">
+          {mascotUrl ? "바꾸기" : "올리기"}
+        </SubmitButton>
+      </form>
+      {mascotUrl ? (
+        <form action={removeMascot.bind(null, contentId)}>
+          <SubmitButton variant="ghost" size="sm" className="h-9">
+            캐릭터 빼기
+          </SubmitButton>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
 export function PrepareButton({ contentId, hasDraft }: { contentId: string; hasDraft: boolean }) {
   const [state, action] = useActionState<InstagramActionState>(prepareDraft.bind(null, contentId), {});
   useResultToast(state);
   return (
     <form action={action}>
-      <SubmitButton variant={hasDraft ? "outline" : "default"} pendingText="이미지 만드는 중…">
+      <SubmitButton variant={hasDraft ? "outline" : "default"} pendingText="AI 이미지 만드는 중… (최대 1~2분)">
         {hasDraft ? "미리보기 다시 만들기" : "게시 미리보기 만들기"}
       </SubmitButton>
     </form>

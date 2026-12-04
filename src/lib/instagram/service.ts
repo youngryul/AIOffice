@@ -3,16 +3,20 @@ import type { AdminSupabase } from "@/lib/supabase/admin";
 import { parseDesignGuide } from "@/lib/agents/build-design";
 import { errorMessage } from "@/lib/ai/errors";
 import { buildCaption, buildSlideSpecs, isPrivateUrl, validateCaption, type InstagramContentBody } from "./post";
-import { renderSlideJpeg } from "./render";
+import sharp from "sharp";
+import { renderSlideJpeg, type MascotImage } from "./render";
+import { generateSlideImage } from "./image";
+import { env } from "@/lib/env";
 import { getCompanyInstagram, publishImages } from "./api";
 
-export const INSTAGRAM_BUCKET = "aio-instagram";
+export { INSTAGRAM_BUCKET } from "./constants";
+import { INSTAGRAM_BUCKET } from "./constants";
 
 /**
  * 게시 초안 만들기: 슬라이드를 JPEG 로 렌더 → Storage(public) 업로드 → 초안 저장.
  * 미리보기 화면은 이 초안의 이미지 URL 을 그대로 보여주므로 "보이는 것 = 올라가는 것" 이다.
  */
-export async function prepareInstagramDraft(db: AdminSupabase, companyId: string, contentId: string): Promise<string> {
+export async function prepareInstagramDraft(db: AdminSupabase, companyId: string, contentId: string): Promise<{ draftId: string; warnings: string[] }> {
   const { data: idea } = await db
     .from("aio_content_ideas")
     .select("id, title, hook, platform, body, design_guide")
@@ -24,13 +28,42 @@ export async function prepareInstagramDraft(db: AdminSupabase, companyId: string
 
   const ig = await getCompanyInstagram(db, companyId);
   const body = (idea.body ?? {}) as InstagramContentBody;
-  const specs = buildSlideSpecs({ title: idea.title, hook: idea.hook, body }, parseDesignGuide(idea.design_guide), ig?.conn.username ?? null);
+  const guide = parseDesignGuide(idea.design_guide);
+  const specs = buildSlideSpecs({ title: idea.title, hook: idea.hook, body }, guide, ig?.conn.username ?? null);
+
+  const warnings: string[] = [];
+  const { data: settings } = await db.from("aio_company_settings").select("timezone, instagram_mascot_path").eq("company_id", companyId).maybeSingle();
+
+  // 소개 캐릭터 (있으면 모든 장에서 말풍선으로 소개)
+  let mascot: MascotImage | null = null;
+  if (settings?.instagram_mascot_path) {
+    const { data: file, error } = await db.storage.from(INSTAGRAM_BUCKET).download(settings.instagram_mascot_path);
+    if (file) {
+      const png = Buffer.from(await file.arrayBuffer());
+      const meta = await sharp(png).metadata();
+      mascot = { png, width: meta.width ?? 1, height: meta.height ?? 1 };
+    } else {
+      warnings.push(`소개 캐릭터를 불러오지 못했습니다 (${error?.message ?? "파일 없음"}).`);
+    }
+  }
+
+  // 슬라이드마다 배경 이미지를 동시에 생성한다. 실패한 장은 글 중심 디자인으로 대체하고 경고로 알린다.
+  let backgrounds: (Buffer | null)[] = specs.map(() => null);
+  if (!env().OPENAI_API_KEY) {
+    warnings.push("OPENAI_API_KEY 가 없어 이미지 없이 글 중심으로 만들었습니다.");
+  } else {
+    const caller = { companyId, timezone: settings?.timezone ?? "Asia/Seoul", employeeId: guide?.designer?.id ?? null };
+    const results = await Promise.allSettled(specs.map((spec) => generateSlideImage(db, caller, spec.imagePrompt, spec.index + 1)));
+    backgrounds = results.map((r) => (r.status === "fulfilled" ? r.value : null));
+    const failed = results.flatMap((r, i) => (r.status === "rejected" ? [`${i + 1}번(${errorMessage(r.reason).slice(0, 80)})`] : []));
+    if (failed.length) warnings.push(`이미지 생성 실패로 글 중심으로 만든 슬라이드: ${failed.join(", ")}`);
+  }
 
   const stamp = Date.now();
   const paths: string[] = [];
   const urls: string[] = [];
   for (const spec of specs) {
-    const jpeg = await renderSlideJpeg(spec);
+    const jpeg = await renderSlideJpeg(spec, backgrounds[spec.index], mascot);
     const path = `${companyId}/${contentId}/${stamp}-${spec.index + 1}.jpg`;
     const { error } = await db.storage.from(INSTAGRAM_BUCKET).upload(path, jpeg, { contentType: "image/jpeg", upsert: true });
     if (error) throw new Error(`이미지 업로드 실패: ${error.message}`);
@@ -57,7 +90,7 @@ export async function prepareInstagramDraft(db: AdminSupabase, companyId: string
     .select("id")
     .single();
   if (error || !draft) throw new Error(`초안 저장 실패: ${error?.message ?? "알 수 없는 오류"}`);
-  return draft.id;
+  return { draftId: draft.id, warnings };
 }
 
 export async function updateDraftCaption(db: AdminSupabase, companyId: string, draftId: string, caption: string) {
