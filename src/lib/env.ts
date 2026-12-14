@@ -20,7 +20,8 @@ const serverSchema = z.object({
   AI_PRICING_JSON: z.string().optional(),
   AI_WEB_SEARCH_COST_PER_CALL: z.coerce.number().default(0.01),
   // Instagram 슬라이드 배경 이미지 생성
-  AI_IMAGE_MODEL: z.string().default("gpt-image-2"),
+  // gpt-image-2 는 2027-02-10 종료 → gpt-image-2.6-flare (sunburst 와 가격 같고 약 3배 빠름)
+  AI_IMAGE_MODEL: z.string().default("gpt-image-2.6-flare"),
   AI_IMAGE_QUALITY: z.enum(["low", "medium", "high"]).default("medium"),
   AI_IMAGE_COST_PER_IMAGE: z.coerce.number().default(0.04),
 
