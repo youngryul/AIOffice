@@ -12,7 +12,7 @@ import type { RunSnapshot } from "@/components/app/workday-runner";
 export async function getLatestRun(supabase: ServerSupabase, companyId: string): Promise<RunSnapshot | null> {
   const { data } = await supabase
     .from("aio_workday_runs")
-    .select("id, stage, status, error, stage_log")
+    .select("id, stage, status, error, stage_log, run_date")
     .eq("company_id", companyId)
     .order("created_at", { ascending: false })
     .limit(1)

@@ -7,7 +7,7 @@ import { CheckCircle2Icon, ClockIcon, Loader2Icon, PlayIcon, SquareIcon, XCircle
 import { Button } from "@/components/ui/button";
 import { STAGE_LABELS } from "@/lib/labels";
 import { WORKFLOW_STAGES, type WorkflowStage } from "@/lib/types/domain";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import type { RealPlan } from "@/lib/schedule";
 
 export interface RunSnapshot {
@@ -16,6 +16,8 @@ export interface RunSnapshot {
   status: string;
   error: string | null;
   stage_log: unknown;
+  /** 업무일 (YYYY-MM-DD, 회사 시간대). 화면에 "마지막 실행" 날짜로 보여 준다 */
+  run_date?: string;
 }
 
 interface StageLog {
@@ -231,7 +233,8 @@ export function WorkdayRunner({
         )}
         {run && !running ? (
           <span className="text-xs text-muted-foreground">
-            최근 사이클: {run.status === "completed" ? "✅ 완료" : run.status === "failed" ? "❌ 실패" : "⏹ 중단"}
+            마지막 실행: {run.run_date ? `${formatDate(`${run.run_date}T12:00:00Z`, { month: "long", day: "numeric", weekday: "short" })} · ` : ""}
+            {run.status === "completed" ? "✅ 완료" : run.status === "failed" ? "❌ 실패" : "⏹ 중단"}
           </span>
         ) : null}
       </div>
