@@ -588,7 +588,7 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
 
       <section className="grid gap-2 rounded-xl border bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">🌱 성장 지침 (주간 성과 면담)</h2>
+          <h2 className="text-sm font-semibold">🌱 성장 지침 (월간 성과 면담)</h2>
           <Link href="/reviews" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
             면담하러 가기 →
           </Link>

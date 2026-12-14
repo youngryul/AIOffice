@@ -109,7 +109,23 @@ export const MEMORY_LABELS: Record<MemoryCategory, string> = {
   past_decisions: "과거 결정",
 };
 
-/** 주간 성과 면담 — 직원 표정 */
+/**
+ * 성과 면담 키(week_start 컬럼) → 표시 이름.
+ * 월간 면담은 그 달 1일(YYYY-MM-01)을 키로 쓴다 → "12월 면담". 월간으로 바뀌기 전 주간 면담(월요일 키)은 "11월 24일 주간".
+ */
+export function reviewKeyLabel(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  if (!y || !m) return key;
+  return d === 1 ? `${y}년 ${m}월 면담` : `${m}월 ${d}일 주간 면담`;
+}
+
+/** 월간 면담 키 → 돌아보는 달 이름 ("2026-12-01" → "11월") */
+export function reviewedMonthLabel(key: string): string {
+  const [, m] = key.split("-").map(Number);
+  return `${m === 1 ? 12 : m - 1}월`;
+}
+
+/** 성과 면담 — 직원 표정 */
 export const REVIEW_EMOTION_META: Record<string, { emoji: string; label: string }> = {
   neutral: { emoji: "🙂", label: "담담" },
   happy: { emoji: "😄", label: "기쁨" },
@@ -120,7 +136,7 @@ export const REVIEW_EMOTION_META: Record<string, { emoji: string; label: string 
   apologetic: { emoji: "🙇", label: "반성" },
 };
 
-/** 주간 성과 면담 — 진행 상태 (applied = 면담 완료 + 성장 계획까지 반영) */
+/** 성과 면담 — 진행 상태 (applied = 면담 완료 + 성장 계획까지 반영) */
 export type ReviewProgress = "not_started" | "in_progress" | "completed" | "applied";
 export const REVIEW_PROGRESS_META: Record<ReviewProgress, { label: string; variant: "outline" | "warning" | "secondary" | "success" }> = {
   not_started: { label: "면담 전", variant: "outline" },

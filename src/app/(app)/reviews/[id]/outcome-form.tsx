@@ -35,7 +35,7 @@ export function OutcomeForm({ reviewId, employeeName, defaultRating, growthGoal,
   return (
     <form action={action} className="grid gap-4">
       <input type="hidden" name="rating" value={rating || ""} />
-      <Field label="이번 주 CEO 평가" hint="종합 성과 점수에 20% 반영되고, 승진 후보 판정에도 쓰입니다.">
+      <Field label="이번 달 CEO 평가" hint="종합 성과 점수에 20% 반영되고, 승진 후보 판정에도 쓰입니다.">
         <div className="flex items-center gap-2">
           <div className="flex gap-1" role="radiogroup" aria-label="CEO 평가">
             {[1, 2, 3, 4, 5].map((n) => (
@@ -55,7 +55,7 @@ export function OutcomeForm({ reviewId, employeeName, defaultRating, growthGoal,
           <span className="text-sm text-muted-foreground">{RATING_LABEL[rating] ?? ""}</span>
         </div>
       </Field>
-      <Field label="다음 주 성장 목표">
+      <Field label="다음 달 성장 목표">
         <Input name="growth_goal" defaultValue={growthGoal} maxLength={200} />
       </Field>
       <Field label="개선 지침" hint={`반영하면 ${employeeName} 님의 모든 AI 업무 지시에 이 내용이 들어갑니다. 필요하면 직접 고쳐 주세요.`}>

@@ -75,7 +75,7 @@ function buildSlides({ report, snapshot, employee, weekLabel }: Omit<Props, "rev
               <CritterAvatar role={employee.role} avatar={employee.avatar} status="working" size="lg" />
             </span>
             <div className="grid gap-[0.5cqw]">
-              <span className="text-[1.6cqw] text-muted-foreground">주간 성과 보고서 · {weekLabel}</span>
+              <span className="text-[1.6cqw] text-muted-foreground">월간 성과 보고서 · {weekLabel}</span>
               <span className="text-[2.2cqw] font-semibold">
                 {employee.name} · {employee.title} · {snapshot.positionLabel}
               </span>
@@ -102,18 +102,18 @@ function buildSlides({ report, snapshot, employee, weekLabel }: Omit<Props, "rev
       ),
     },
     {
-      title: "숫자로 본 이번 주",
+      title: "숫자로 본 지난달",
       body: (
         <div className="grid h-full grid-rows-[auto_1fr_auto] gap-[1.6cqw]">
           <div className="grid grid-cols-4 gap-[1.2cqw]">
             <Kpi label="완료 업무" value={`${snapshot.tasks.done}건`} sub={`전체 ${snapshot.tasks.total}건 · 진행 중 ${snapshot.tasks.open}건`} />
             <Kpi label="완료율" value={rate === null ? "—" : `${rate}%`} sub={snapshot.tasks.failed ? `실패 ${snapshot.tasks.failed}건` : "실패 없음"} />
             <Kpi label="CEO 승인" value={`${snapshot.approvals.approved}건`} sub={`반려 ${snapshot.approvals.rejected}건`} />
-            <Kpi label="AI 비용" value={usd(snapshot.costUsd)} sub="최근 7일" />
+            <Kpi label="AI 비용" value={usd(snapshot.costUsd)} sub="면담 기간" />
           </div>
           <div className="grid grid-cols-2 gap-[3cqw]">
-            <DailyBarChart title="요일별 완료 업무 (건)" data={report.data.days.map((d) => ({ label: d.label, value: d.done }))} format={(v) => `${v}`} />
-            <DailyBarChart title="요일별 AI 비용 (USD)" data={report.data.days.map((d) => ({ label: d.label, value: d.cost }))} format={usd} />
+            <DailyBarChart title="주별 완료 업무 (건)" data={report.data.days.map((d) => ({ label: d.label, value: d.done }))} format={(v) => `${v}`} />
+            <DailyBarChart title="주별 AI 비용 (USD)" data={report.data.days.map((d) => ({ label: d.label, value: d.cost }))} format={usd} />
           </div>
           <Comment>{n.numbers_comment}</Comment>
         </div>
@@ -152,7 +152,7 @@ function buildSlides({ report, snapshot, employee, weekLabel }: Omit<Props, "rev
           ))}
         </ul>
       ) : (
-        <p className="text-[1.8cqw] text-muted-foreground">이번 주에는 남은 결과물이 없어요.</p>
+        <p className="text-[1.8cqw] text-muted-foreground">지난달에는 남은 결과물이 없어요.</p>
       ),
     },
     {
@@ -185,7 +185,7 @@ function buildSlides({ report, snapshot, employee, weekLabel }: Omit<Props, "rev
       ),
     },
     {
-      title: "다음 주 계획",
+      title: "다음 달 계획",
       body: (
         <div className="grid h-full grid-cols-[1fr_38%] gap-[2.5cqw]">
           <ol className="grid content-start gap-[1.2cqw]">
@@ -284,7 +284,7 @@ export function ReportDeck(props: Props) {
         tabIndex={0}
         onKeyDown={onKey}
         aria-roledescription="슬라이드"
-        aria-label={`주간 성과 보고서 ${index + 1} / ${total}`}
+        aria-label={`월간 성과 보고서 ${index + 1} / ${total}`}
         className="rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:bg-background [&:fullscreen]:p-8"
       >
         <Slide title={current.title} page={index + 1} total={total}>
@@ -363,7 +363,7 @@ export function MakeReportButton({ reviewId }: { reviewId: string }) {
       }
       disabled={pending}
     >
-      <RefreshCwIcon className={pending ? "animate-spin" : undefined} /> {pending ? "직원이 보고서를 쓰는 중… (30초 정도)" : "📊 이번 주 성과 보고서 만들기"}
+      <RefreshCwIcon className={pending ? "animate-spin" : undefined} /> {pending ? "직원이 보고서를 쓰는 중… (30초 정도)" : "📊 월간 성과 보고서 만들기"}
     </Button>
   );
 }

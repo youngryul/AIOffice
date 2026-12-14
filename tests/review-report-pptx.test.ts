@@ -52,7 +52,7 @@ describe(".pptx 내보내기", () => {
   });
 
   it("file name is safe for Windows", () => {
-    expect(reportFileName("이 서연", "11월 30일 주간")).toBe("이_서연_주간성과보고서_11월_30일_주간.pptx");
-    expect(reportFileName('a/b:c*?"d', "x")).toBe("a_b_c_d_주간성과보고서_x.pptx");
+    expect(reportFileName("이 서연", "2026년 12월 면담")).toBe("이_서연_월간성과보고서_2026년_12월_면담.pptx");
+    expect(reportFileName('a/b:c*?"d', "x")).toBe("a_b_c_d_월간성과보고서_x.pptx");
   });
 });

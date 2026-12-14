@@ -7,11 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { ScoreBar } from "@/components/ui/misc";
 import { roleTitleOf } from "@/lib/agents/custom-role";
 import { METRIC_LABELS, metricDelta, type ReviewMetrics, type ReviewSnapshot } from "@/lib/agents/prompts/review";
-import { CEO_TODO_STATUS_META, REVIEW_PROGRESS_META, reviewProgress } from "@/lib/labels";
+import { CEO_TODO_STATUS_META, REVIEW_PROGRESS_META, reviewKeyLabel, reviewProgress } from "@/lib/labels";
 import type { CeoTodoStatus } from "@/lib/agents/prompts/ceo-todos";
 import { requireCompany } from "@/lib/services/session";
 import { parseSnapshot, parseStringList } from "@/lib/services/reviews";
-import { cn, formatDate, formatDateTime, formatUsd } from "@/lib/utils";
+import { cn, formatDateTime, formatUsd } from "@/lib/utils";
 import { OutcomeForm } from "./outcome-form";
 import { ReviewChat } from "./review-chat";
 import { MakeReportButton, ReportDeck } from "./report-deck";
@@ -22,11 +22,11 @@ export const metadata: Metadata = { title: "성과 면담" };
 export const maxDuration = 120;
 
 function quickPromptsFor(s: ReviewSnapshot | null): string[] {
-  const prompts = ["이번 주 가장 잘한 일은 뭐였어요?", "아쉬웠거나 막혔던 부분이 있었나요?"];
-  if (s?.lastReview?.actionItems.length) prompts.push("지난주에 약속한 것들은 지켜졌나요?");
+  const prompts = ["지난달 가장 잘한 일은 뭐였어요?", "아쉬웠거나 막혔던 부분이 있었나요?"];
+  if (s?.lastReview?.actionItems.length) prompts.push("지난 면담에서 약속한 것들은 지켜졌나요?");
   if (s && (s.approvals.rejected > 0 || s.reviewResults.rejected > 0 || s.tasks.rejected > 0)) prompts.push("반려된 건은 왜 그렇게 됐다고 생각해요?");
   if (s && s.tasks.failed > 0) prompts.push("실패한 업무는 원인이 뭐였어요?");
-  prompts.push("다음 주에는 무엇을 다르게 해볼 건가요?", "제가 도와줄 수 있는 게 있을까요?");
+  prompts.push("다음 달에는 무엇을 다르게 해볼 건가요?", "제가 도와줄 수 있는 게 있을까요?");
   return prompts;
 }
 
@@ -66,7 +66,7 @@ function SnapshotPanel({ snapshot }: { snapshot: ReviewSnapshot | null }) {
       </section>
 
       <section className="grid gap-2 rounded-2xl border bg-card p-4 text-sm">
-        <h2 className="text-sm font-semibold">지난 7일 업무</h2>
+        <h2 className="text-sm font-semibold">면담 기간 업무</h2>
         <dl className="grid grid-cols-4 gap-1 text-center">
           {[
             ["완료", s.tasks.done, "text-emerald-600"],
@@ -100,16 +100,16 @@ function SnapshotPanel({ snapshot }: { snapshot: ReviewSnapshot | null }) {
             ))}
           </ul>
         ) : (
-          <p className="text-xs text-muted-foreground">지난 7일 동안 배정된 업무가 없습니다.</p>
+          <p className="text-xs text-muted-foreground">면담 기간 동안 배정된 업무가 없습니다.</p>
         )}
-        <p className="text-[11px] text-muted-foreground">이번 주 AI 비용 {formatUsd(s.costUsd, 4)}</p>
+        <p className="text-[11px] text-muted-foreground">면담 기간 AI 비용 {formatUsd(s.costUsd, 4)}</p>
       </section>
 
       <section className="grid gap-2 rounded-2xl border bg-card p-4 text-sm">
         <h2 className="text-sm font-semibold">지난 면담에서 한 약속</h2>
         {s.lastReview ? (
           <>
-            <p className="text-xs text-muted-foreground">{s.lastReview.weekStart} 주간</p>
+            <p className="text-xs text-muted-foreground">{reviewKeyLabel(s.lastReview.weekStart)}</p>
             {s.lastReview.growthGoal ? <p className="text-xs font-medium">🎯 {s.lastReview.growthGoal}</p> : null}
             <ul className="grid gap-1 text-xs">
               {s.lastReview.actionItems.map((a, i) => (
@@ -121,7 +121,7 @@ function SnapshotPanel({ snapshot }: { snapshot: ReviewSnapshot | null }) {
             </ul>
           </>
         ) : (
-          <p className="text-xs text-muted-foreground">첫 면담이에요. 오늘 정한 목표가 다음 주 면담의 기준이 됩니다.</p>
+          <p className="text-xs text-muted-foreground">첫 면담이에요. 오늘 정한 목표가 다음 달 면담의 기준이 됩니다.</p>
         )}
       </section>
     </div>
@@ -159,7 +159,7 @@ export default async function ReviewRoomPage({ params }: { params: Promise<{ id:
   const improvements = parseStringList(review.improvements);
   const actionItems = parseStringList(review.action_items);
   const report = parseReviewReport(review.report);
-  const weekLabel = formatDate(`${review.week_start}T12:00:00Z`, { month: "long", day: "numeric" }) + " 주간";
+  const weekLabel = reviewKeyLabel(review.week_start);
 
   return (
     <div className="grid gap-5">
@@ -175,7 +175,7 @@ export default async function ReviewRoomPage({ params }: { params: Promise<{ id:
         <div className="flex-1">
           <h1 className="text-2xl">{employee.name} 님과의 1:1 성과 면담</h1>
           <p className="text-sm text-muted-foreground">
-            {formatDate(`${review.week_start}T12:00:00Z`, { month: "long", day: "numeric", weekday: "short" })} 주간 ·{" "}
+            {weekLabel}{snapshot?.periodLabel ? ` (${snapshot.periodLabel})` : ""} ·{" "}
             {roleTitleOf(emp ?? employee)} · {snapshot?.positionLabel ?? emp?.position}
           </p>
         </div>
@@ -186,7 +186,7 @@ export default async function ReviewRoomPage({ params }: { params: Promise<{ id:
         <div className="grid content-start gap-5">
           {snapshot ? (
             <section className="grid gap-3 rounded-2xl border-2 bg-card p-4">
-              <h2 className="flex items-center gap-2 font-[family-name:var(--font-cute)] text-lg">📊 이번 주 성과 보고서</h2>
+              <h2 className="flex items-center gap-2 font-[family-name:var(--font-cute)] text-lg">📊 월간 성과 보고서</h2>
               {report ? (
                 <ReportDeck
                   reviewId={review.id}
@@ -243,7 +243,7 @@ export default async function ReviewRoomPage({ params }: { params: Promise<{ id:
                 </div>
                 <div className="grid content-start gap-2 rounded-xl bg-sky-50 p-3 dark:bg-sky-950/40">
                   <h3 className="flex items-center gap-1.5 text-sm font-semibold text-sky-800 dark:text-sky-300">
-                    <ListChecksIcon className="size-4" /> 다음 주 실행 항목
+                    <ListChecksIcon className="size-4" /> 다음 달 실행 항목
                   </h3>
                   <ul className="grid gap-1.5 text-sm">
                     {actionItems.map((x, i) => (

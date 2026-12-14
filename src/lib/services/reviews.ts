@@ -15,7 +15,7 @@ import { ceoRequestsForSnapshot, type OpenCeoTodo } from "@/lib/services/ceo-tod
 import { getCompanyContext } from "@/lib/tools/companyContext";
 import { resolveEmployeeTools } from "@/lib/tools";
 import { TOOL_LABELS } from "@/lib/tools/types";
-import { dateInTz } from "@/lib/time";
+import { dateInTz, monthEnd, reviewPeriodOf } from "@/lib/time";
 import type { Position } from "@/lib/types/domain";
 
 export type ReviewRow = Tables<"aio_performance_reviews">;
@@ -54,34 +54,38 @@ export function parseStringList(json: unknown): string[] {
 }
 
 /**
- * 면담 시작 시점의 성과 스냅샷 (최근 7일 업무 + 30일 지표 + 지난 면담 약속).
+ * 면담 시작 시점의 성과 스냅샷 (지난달 한 달 업무 + 최근 지표 + 지난 면담 약속).
  * 면담 도중 데이터가 바뀌어도 대화의 근거가 흔들리지 않도록 행에 고정 저장한다.
  */
 export async function buildReviewSnapshot(
   db: AdminSupabase,
-  params: { companyId: string; employeeId: string; position: Position; weekStart: string },
+  params: { companyId: string; employeeId: string; position: Position; monthStart: string; timezone: string },
 ): Promise<ReviewSnapshot> {
-  const { companyId, employeeId, weekStart } = params;
-  const to = new Date();
-  const from = new Date(to.getTime() - 7 * 86_400_000);
+  const { companyId, employeeId, monthStart } = params;
+  // 매월 1일 면담 → 직전 한 달(1일 ~ 말일)을 돌아본다. 1일을 놓쳐 늦게 시작해도 기간은 같다
+  const { from, to, month } = reviewPeriodOf(monthStart, params.timezone);
+  const [py, pm] = month.split("-").map(Number);
+  const periodLabel = `${py}년 ${pm}월 한 달 (${pm}/1 ~ ${pm}/${monthEnd(month).slice(8).replace(/^0/, "")})`;
   const since = from.toISOString();
+  const until = to.toISOString();
 
   const [tasks, results, approvals, trends, opps, contents, perf, usage, lastReview, ceoRequests] = await Promise.all([
-    db.from("aio_tasks").select("title, status, last_error, updated_at").eq("company_id", companyId).eq("assigned_employee", employeeId).gte("created_at", since).order("updated_at", { ascending: false }).limit(50),
-    db.from("aio_task_results").select("review_status, review_notes").eq("company_id", companyId).eq("employee_id", employeeId).gte("created_at", since),
-    db.from("aio_approvals").select("title, status, decision_note, decided_at").eq("company_id", companyId).eq("employee_id", employeeId).gte("created_at", since).order("created_at", { ascending: false }).limit(20),
-    db.from("aio_trends").select("name, current_score").eq("company_id", companyId).eq("discovered_by", employeeId).gte("last_seen_at", since).order("current_score", { ascending: false }).limit(5),
-    db.from("aio_opportunities").select("title, opportunity_score").eq("company_id", companyId).eq("created_by", employeeId).gte("created_at", since).order("opportunity_score", { ascending: false }).limit(5),
-    db.from("aio_content_ideas").select("title, total_score").eq("company_id", companyId).eq("created_by", employeeId).gte("created_at", since).order("total_score", { ascending: false }).limit(5),
+    db.from("aio_tasks").select("title, status, last_error, updated_at").eq("company_id", companyId).eq("assigned_employee", employeeId).gte("created_at", since).lt("created_at", until).order("updated_at", { ascending: false }).limit(300),
+    db.from("aio_task_results").select("review_status, review_notes").eq("company_id", companyId).eq("employee_id", employeeId).gte("created_at", since).lt("created_at", until),
+    db.from("aio_approvals").select("title, status, decision_note, decided_at").eq("company_id", companyId).eq("employee_id", employeeId).gte("created_at", since).lt("created_at", until).order("created_at", { ascending: false }).limit(80),
+    db.from("aio_trends").select("name, current_score").eq("company_id", companyId).eq("discovered_by", employeeId).gte("last_seen_at", since).lt("last_seen_at", until).order("current_score", { ascending: false }).limit(5),
+    db.from("aio_opportunities").select("title, opportunity_score").eq("company_id", companyId).eq("created_by", employeeId).gte("created_at", since).lt("created_at", until).order("opportunity_score", { ascending: false }).limit(5),
+    db.from("aio_content_ideas").select("title, total_score").eq("company_id", companyId).eq("created_by", employeeId).gte("created_at", since).lt("created_at", until).order("total_score", { ascending: false }).limit(5),
     db.from("aio_employee_performance").select("*").eq("company_id", companyId).eq("employee_id", employeeId).order("period_date", { ascending: false }).limit(1).maybeSingle(),
-    db.from("aio_ai_usage").select("estimated_cost").eq("company_id", companyId).eq("employee_id", employeeId).gte("created_at", since),
+    db.from("aio_ai_usage").select("estimated_cost").eq("company_id", companyId).eq("employee_id", employeeId).gte("created_at", since).lt("created_at", until),
     db
       .from("aio_performance_reviews")
       .select("week_start, growth_goal, action_items, snapshot")
       .eq("company_id", companyId)
       .eq("employee_id", employeeId)
       .eq("status", "completed")
-      .lt("week_start", weekStart)
+      // 이번 달 면담만 빼고 가장 최근 것 (월간으로 바뀌기 전 주간 면담 기록도 이어서 본다)
+      .neq("week_start", monthStart)
       .order("week_start", { ascending: false })
       .limit(1)
       .maybeSingle(),
@@ -95,7 +99,8 @@ export async function buildReviewSnapshot(
 
   return {
     periodFrom: since,
-    periodTo: to.toISOString(),
+    periodTo: until,
+    periodLabel,
     positionLabel: POSITION_CONFIG[params.position].label,
     metrics: toMetrics(perf.data),
     previousMetrics: prevSnapshot?.metrics ?? null,

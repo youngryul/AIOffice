@@ -1,5 +1,5 @@
 /**
- * 주간 성과 보고서 → .pptx (브라우저에서 생성, 서버 비용 없음).
+ * 월간 성과 보고서 → .pptx (브라우저에서 생성, 서버 비용 없음).
  * 차트는 PowerPoint 기본 차트로 넣어서 내려받은 뒤에도 값을 확인 · 수정할 수 있다.
  * "내려받기" 를 누를 때만 불러온다 (dynamic import) — 평소 화면 번들에는 들어가지 않는다.
  */
@@ -26,20 +26,20 @@ export interface ReportPptxParams {
 
 /** 내려받기 파일 이름 (Windows 에서 쓸 수 없는 문자 · 공백 제거) */
 export function reportFileName(employeeName: string, weekLabel: string): string {
-  return `${employeeName}_주간성과보고서_${weekLabel}`.replace(/[\\/:*?"<>|\s]+/g, "_") + ".pptx";
+  return `${employeeName}_월간성과보고서_${weekLabel}`.replace(/[\\/:*?"<>|\s]+/g, "_") + ".pptx";
 }
 
 export async function downloadReportPptx(params: ReportPptxParams) {
   await buildReportPptx(params).writeFile({ fileName: reportFileName(params.employee.name, params.weekLabel) });
 }
 
-/** 6장짜리 프레젠테이션 (표지 · 숫자 · 지표 · 결과물 · 잘한 점/막힌 점 · 다음 주 계획) */
+/** 6장짜리 프레젠테이션 (표지 · 숫자 · 지표 · 결과물 · 잘한 점/막힌 점 · 다음 달 계획) */
 export function buildReportPptx(params: ReportPptxParams): PptxGenJS {
   const { report, snapshot, employee, weekLabel } = params;
   const n = report.narrative;
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE"; // 13.33 x 7.5 in
-  pptx.title = `${employee.name} 주간 성과 보고서 (${weekLabel})`;
+  pptx.title = `${employee.name} 월간 성과 보고서 (${weekLabel})`;
 
   const text = { fontFace: FONT, color: INK };
   const titled = (title: string) => {
@@ -62,7 +62,7 @@ export function buildReportPptx(params: ReportPptxParams): PptxGenJS {
 
   // 1. 표지
   const cover = pptx.addSlide();
-  cover.addText(`주간 성과 보고서 · ${weekLabel}`, { ...text, x: 0.8, y: 0.7, w: 11, h: 0.4, fontSize: 14, color: MUTED });
+  cover.addText(`월간 성과 보고서 · ${weekLabel}`, { ...text, x: 0.8, y: 0.7, w: 11, h: 0.4, fontSize: 14, color: MUTED });
   cover.addText(`${employee.avatar} ${employee.name} · ${employee.title} · ${snapshot.positionLabel}`, { ...text, x: 0.8, y: 1.1, w: 11, h: 0.5, fontSize: 18, bold: true });
   cover.addText(n.headline, { ...text, x: 0.8, y: 2.6, w: 11.5, h: 1.2, fontSize: 40, bold: true, color: PRIMARY });
   cover.addText(n.summary, { ...text, x: 0.8, y: 3.9, w: 10.5, h: 1.2, fontSize: 16, color: MUTED, valign: "top" });
@@ -76,13 +76,13 @@ export function buildReportPptx(params: ReportPptxParams): PptxGenJS {
     fontSize: 14,
   });
 
-  // 2. 숫자로 본 이번 주
-  const nums = titled("숫자로 본 이번 주");
+  // 2. 숫자로 본 지난달
+  const nums = titled("숫자로 본 지난달");
   const rate = completionRate(snapshot);
   kpi(nums, 0.6, 1.3, "완료 업무", `${snapshot.tasks.done}건`, `전체 ${snapshot.tasks.total}건 · 진행 중 ${snapshot.tasks.open}건`);
   kpi(nums, 3.68, 1.3, "완료율", rate === null ? "—" : `${rate}%`, snapshot.tasks.failed ? `실패 ${snapshot.tasks.failed}건` : "실패 없음");
   kpi(nums, 6.76, 1.3, "CEO 승인", `${snapshot.approvals.approved}건`, `반려 ${snapshot.approvals.rejected}건`);
-  kpi(nums, 9.84, 1.3, "AI 비용", usd(snapshot.costUsd), "최근 7일");
+  kpi(nums, 9.84, 1.3, "AI 비용", usd(snapshot.costUsd), "면담 기간");
   const labels = report.data.days.map((d) => d.label);
   const barOpts = (title: string, x: number): PptxGenJS.IChartOpts => ({
     x,
@@ -106,11 +106,11 @@ export function buildReportPptx(params: ReportPptxParams): PptxGenJS {
     valGridLine: { style: "none" },
     barGapWidthPct: 80,
   });
-  nums.addChart(pptx.ChartType.bar, [{ name: "완료 업무", labels, values: report.data.days.map((d) => d.done) }], barOpts("요일별 완료 업무 (건)", 0.6));
+  nums.addChart(pptx.ChartType.bar, [{ name: "완료 업무", labels, values: report.data.days.map((d) => d.done) }], barOpts("주별 완료 업무 (건)", 0.6));
   nums.addChart(
     pptx.ChartType.bar,
     [{ name: "AI 비용", labels, values: report.data.days.map((d) => Number(d.cost.toFixed(4))) }],
-    { ...barOpts("요일별 AI 비용 (USD)", 6.8), dataLabelFormatCode: "$0.000" },
+    { ...barOpts("주별 AI 비용 (USD)", 6.8), dataLabelFormatCode: "$0.000" },
   );
   comment(nums, n.numbers_comment, 6.2);
 
@@ -151,7 +151,7 @@ export function buildReportPptx(params: ReportPptxParams): PptxGenJS {
   const outs = titled("주요 결과물");
   const highlights = pickHighlights(report);
   const featured = highlights.length ? highlights : report.data.deliverables.slice(0, 3).map((d) => ({ ...d, why: "" }));
-  if (!featured.length) outs.addText("이번 주에는 남은 결과물이 없어요.", { ...text, x: 0.6, y: 1.5, w: 11, h: 0.5, fontSize: 16, color: MUTED });
+  if (!featured.length) outs.addText("지난달에는 남은 결과물이 없어요.", { ...text, x: 0.6, y: 1.5, w: 11, h: 0.5, fontSize: 16, color: MUTED });
   featured.forEach((d, i) => {
     const x = 0.6 + i * 4.1;
     outs.addShape(pptx.ShapeType.roundRect, { x, y: 1.3, w: 3.9, h: 5.4, fill: { color: "FFFFFF" }, line: { color: "E5DDD8", width: 1.5 }, rectRadius: 0.12 });
@@ -177,8 +177,8 @@ export function buildReportPptx(params: ReportPptxParams): PptxGenJS {
   column(0.6, "✅ 잘한 점", "E8F6EE", n.wins.map((w) => ({ title: w.title, sub: `근거: ${w.evidence}` })), "—");
   column(6.75, "⚠️ 막힌 점", "FDF3E1", n.blockers.map((b) => ({ title: b.title, sub: `원인: ${b.cause}` })), "특별히 막힌 일은 없었어요.");
 
-  // 6. 다음 주 계획
-  const next = titled("다음 주 계획");
+  // 6. 다음 달 계획
+  const next = titled("다음 달 계획");
   next.addText(
     n.next_week.map((x, i) => ({ text: `${i + 1}.  ${x}`, options: { breakLine: true, paraSpaceAfter: 12 } })),
     { ...text, x: 0.6, y: 1.3, w: 7.4, h: 5.3, fontSize: 17, valign: "top" },

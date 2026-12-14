@@ -44,7 +44,7 @@ function buildScript(d: MorningBriefingData): Beat[] {
   }
   const extras: string[] = [];
   if (d.pendingApprovals) extras.push(`결재 대기 ${d.pendingApprovals}건`);
-  if (d.pendingReviews) extras.push(`${d.reviewsOverdue ? "밀린" : "이번 주"} 성과 면담 ${d.pendingReviews}명`);
+  if (d.pendingReviews) extras.push(`${d.reviewsOverdue ? "밀린" : "이번 달"} 성과 면담 ${d.pendingReviews}명`);
   if (extras.length) beats.push({ id: "stats", kind: "stats", text: `그 밖에 ${extras.join(", ")}이 기다리고 있어요.` });
   beats.push({ id: "schedule", kind: "say", text: scheduleLine(d) });
   beats.push({ id: "ask", kind: "say", text: "오늘 직원들에게 전할 업무 지시가 있으신가요? 짧게 말씀해 주시면 전 직원에게 공유할게요." });

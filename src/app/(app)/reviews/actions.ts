@@ -11,7 +11,7 @@ import { generateReviewReport } from "@/lib/services/review-report";
 import { loadOpenCeoTodos, recordReviewCeoRequests } from "@/lib/services/ceo-todos";
 import { composeGrowthFocus } from "@/lib/agents/prompts/review";
 import { errorMessage } from "@/lib/ai/errors";
-import { dateInTz, weekStartInTz } from "@/lib/time";
+import { dateInTz, monthStartInTz } from "@/lib/time";
 import type { Json } from "@/lib/supabase/database.types";
 import type { Position } from "@/lib/types/domain";
 
@@ -25,21 +25,22 @@ export interface ReviewActionState {
 const Id = z.string().uuid();
 
 /**
- * 이번 주 면담 시작 (이미 있으면 그 면담방으로 이동).
+ * 이번 달 면담 시작 (이미 있으면 그 면담방으로 이동).
  * 최신 성과를 다시 계산해 스냅샷으로 고정하고, 직원이 먼저 인사 + 자기 평가를 한다.
  */
 export async function startReview(employeeId: string) {
   if (!Id.safeParse(employeeId).success) return;
   const { companyId, settings } = await requireCompany();
   const db = createAdminClient();
-  const weekStart = weekStartInTz(new Date(), settings.timezone);
+  // 면담은 매월 1일 — 달마다 직원당 하나 (week_start 컬럼에 그 달 1일을 키로 저장)
+  const monthStart = monthStartInTz(new Date(), settings.timezone);
 
   const { data: existing } = await db
     .from("aio_performance_reviews")
     .select("id")
     .eq("company_id", companyId)
     .eq("employee_id", employeeId)
-    .eq("week_start", weekStart)
+    .eq("week_start", monthStart)
     .maybeSingle();
   if (existing) redirect(`/reviews/${existing.id}`);
 
@@ -47,20 +48,20 @@ export async function startReview(employeeId: string) {
   if (!emp?.is_active) redirect("/reviews");
 
   await recomputeEmployeePerformance(db, companyId, employeeId, dateInTz(new Date(), settings.timezone));
-  const snapshot = await buildReviewSnapshot(db, { companyId, employeeId, position: emp.position as Position, weekStart });
+  const snapshot = await buildReviewSnapshot(db, { companyId, employeeId, position: emp.position as Position, monthStart, timezone: settings.timezone });
 
   const { data: review, error } = await db
     .from("aio_performance_reviews")
-    .insert({ company_id: companyId, employee_id: employeeId, week_start: weekStart, snapshot: snapshot as unknown as Json })
+    .insert({ company_id: companyId, employee_id: employeeId, week_start: monthStart, snapshot: snapshot as unknown as Json })
     .select("id, employee_id, snapshot")
     .single();
   if (error || !review) {
     // 동시에 두 번 눌러 unique(employee_id, week_start) 충돌 → 먼저 만들어진 면담으로
-    const { data: again } = await db.from("aio_performance_reviews").select("id").eq("company_id", companyId).eq("employee_id", employeeId).eq("week_start", weekStart).maybeSingle();
+    const { data: again } = await db.from("aio_performance_reviews").select("id").eq("company_id", companyId).eq("employee_id", employeeId).eq("week_start", monthStart).maybeSingle();
     redirect(again ? `/reviews/${again.id}` : "/reviews");
   }
 
-  // 첫 인사와 주간 성과 보고서를 동시에 만든다. 어느 쪽이 실패해도 면담방은 연다
+  // 첫 인사와 월간 성과 보고서를 동시에 만든다. 어느 쪽이 실패해도 면담방은 연다
   // (첫 인사 실패 → CEO 가 먼저 말을 걸면 되고, 보고서 실패 → 면담방의 "보고서 만들기" 버튼으로 다시 만든다)
   const [opening, report] = await Promise.allSettled([
     generateEmployeeTurn(db, { companyId, review, messages: [], mode: "opening" }),
@@ -117,7 +118,7 @@ export async function sendReviewMessage(
   }
 }
 
-/** 면담 마무리 → 잘한 점 / 보완점 / 다음 주 실행 항목 정리 */
+/** 면담 마무리 → 잘한 점 / 보완점 / 다음 달 실행 항목 정리 */
 export async function concludeReview(reviewId: string): Promise<ReviewActionState> {
   if (!Id.safeParse(reviewId).success) return { error: "면담을 찾을 수 없습니다." };
   const { companyId } = await requireCompany();
@@ -228,7 +229,7 @@ export async function applyReviewOutcome(reviewId: string, _prev: ReviewActionSt
   return { ok: true };
 }
 
-/** 주간 성과 보고서(슬라이드) 만들기 · 다시 만들기 — 면담 스냅샷 기간의 데이터로 직원이 작성 */
+/** 월간 성과 보고서(슬라이드) 만들기 · 다시 만들기 — 면담 스냅샷 기간의 데이터로 직원이 작성 */
 export async function makeReviewReport(reviewId: string): Promise<ReviewActionState> {
   if (!Id.safeParse(reviewId).success) return { error: "면담을 찾을 수 없습니다." };
   const { companyId } = await requireCompany();

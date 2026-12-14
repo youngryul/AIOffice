@@ -92,7 +92,7 @@ export function SidebarNav({
             {item.badgeKey === "reviews" && pendingReviews > 0 ? (
               <span
                 className={cn("rounded-full px-1.5 text-[10px] font-semibold text-white", reviewsOverdue ? "bg-rose-500" : "bg-amber-500")}
-                title={reviewsOverdue ? `월요일에 못 한 면담 ${pendingReviews}명 — 오늘 진행할 수 있어요` : `이번 주 면담 ${pendingReviews}명 남음`}
+                title={reviewsOverdue ? `1일에 못 한 면담 ${pendingReviews}명 — 오늘 진행할 수 있어요` : `이번 달 면담 ${pendingReviews}명 남음`}
               >
                 {pendingReviews}
               </span>

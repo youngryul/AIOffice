@@ -288,7 +288,7 @@ export const MemorySummarySchema = z.object({
 });
 export type MemorySummary = z.infer<typeof MemorySummarySchema>;
 
-/** 주간 성과 면담 — 직원의 한 마디 */
+/** 월간 성과 면담 — 직원의 한 마디 */
 export const REVIEW_EMOTIONS = ["neutral", "happy", "proud", "nervous", "thoughtful", "determined", "apologetic"] as const;
 export const PerformanceReviewReplySchema = z.object({
   reply: z.string().describe("CEO 에게 하는 말. 존댓말 구어체 2~5문장. 목록·마크다운·보고서 형식 금지."),
@@ -296,16 +296,16 @@ export const PerformanceReviewReplySchema = z.object({
 });
 export type PerformanceReviewReply = z.infer<typeof PerformanceReviewReplySchema>;
 
-/** 주간 성과 면담 — 면담 결과 정리 (잘한 점 / 보완점 / 다음 주 실행 항목) */
+/** 월간 성과 면담 — 면담 결과 정리 (잘한 점 / 보완점 / 다음 달 실행 항목) */
 export const PerformanceReviewSummarySchema = z.object({
   summary: z.string().describe("면담 전체 요약 2~3문장. 3인칭, 객관적으로"),
-  strengths: z.array(z.string()).describe("이번 주 잘한 점 1~3개. 성과 데이터나 대화 근거를 함께 쓴다"),
+  strengths: z.array(z.string()).describe("지난달 잘한 점 1~3개. 성과 데이터나 대화 근거를 함께 쓴다"),
   improvements: z.array(z.string()).describe("보완할 점 1~3개. 원인까지 쓴다"),
-  action_items: z.array(z.string()).describe("다음 주 실행 항목 2~4개. 다음 면담에서 지켰는지 확인할 수 있는 구체적 행동"),
-  growth_goal: z.string().describe("다음 주 성장 목표 한 줄"),
+  action_items: z.array(z.string()).describe("다음 달 실행 항목 2~4개. 다음 면담에서 지켰는지 확인할 수 있는 구체적 행동"),
+  growth_goal: z.string().describe("다음 달 성장 목표 한 줄"),
   coaching_note: z
     .string()
-    .describe("다음 주 이 직원의 모든 업무 지시에 덧붙일 개선 지침. 명령형 3~5줄, 줄바꿈으로 구분. 면담에서 합의한 내용만"),
+    .describe("다음 달 이 직원의 모든 업무 지시에 덧붙일 개선 지침. 명령형 3~5줄, 줄바꿈으로 구분. 면담에서 합의한 내용만"),
   employee_commitment: z.string().describe("직원 본인의 1인칭 다짐 한두 문장"),
   suggested_rating: z.number().describe("CEO 평가 제안. 1~5 정수"),
   ceo_requests: z
@@ -322,13 +322,13 @@ export const PerformanceReviewSummarySchema = z.object({
 export type PerformanceReviewSummary = z.infer<typeof PerformanceReviewSummarySchema>;
 
 /**
- * 주간 성과 보고서(슬라이드) — 직원이 쓰는 글.
+ * 월간 성과 보고서(슬라이드) — 직원이 쓰는 글.
  * 숫자 · 차트는 코드가 DB 로 그리므로 여기에는 숫자를 새로 만들지 않고, 데이터에 있는 숫자만 인용한다.
  */
 export const ReviewReportNarrativeSchema = z.object({
-  headline: z.string().describe("표지 제목 한 줄 (20자 내외). 이번 주를 한마디로"),
-  summary: z.string().describe("이번 주 요약 2문장. 데이터에 있는 숫자만 인용"),
-  numbers_comment: z.string().describe("'숫자로 본 이번 주' 장의 해석 1~2문장 (요일별 완료 · 비용 흐름에서 눈에 띄는 점)"),
+  headline: z.string().describe("표지 제목 한 줄 (20자 내외). 지난달을 한마디로"),
+  summary: z.string().describe("지난달 요약 2문장. 데이터에 있는 숫자만 인용"),
+  numbers_comment: z.string().describe("'숫자로 본 지난달' 장의 해석 1~2문장 (주별 완료 · 비용 흐름에서 눈에 띄는 점)"),
   metrics_comment: z.string().describe("'성과 지표' 장의 해석 1~2문장 (지난 면담 대비 오르거나 내린 지표와 이유)"),
   highlights: z
     .array(
@@ -340,7 +340,7 @@ export const ReviewReportNarrativeSchema = z.object({
     .describe("대표 결과물 0~3개. 결과물이 없으면 빈 배열"),
   wins: z.array(z.object({ title: z.string().describe("잘한 점 한 줄"), evidence: z.string().describe("근거가 되는 데이터 한 줄") })).describe("잘한 점 1~3개"),
   blockers: z.array(z.object({ title: z.string().describe("막힌 점 · 아쉬운 점 한 줄"), cause: z.string().describe("원인 한 줄") })).describe("막힌 점 0~3개"),
-  next_week: z.array(z.string()).describe("다음 주 계획 2~4개. 실제 업무에서 바꿀 행동으로 구체적으로"),
+  next_week: z.array(z.string()).describe("다음 달 계획 2~4개. 실제 업무에서 바꿀 행동으로 구체적으로"),
   ask_ceo: z.string().describe("CEO 에게 바라는 것 한 문장 (권한 · 자료 · 결정 등). 없으면 빈 문자열"),
 });
 export type ReviewReportNarrative = z.infer<typeof ReviewReportNarrativeSchema>;

@@ -4,7 +4,7 @@ import type { CompanySession } from "@/lib/services/session";
 import { isMissingTableError } from "@/lib/services/reviews";
 import { parseTeamNotes } from "@/lib/agents/prompts/directive";
 import { resolveSchedule } from "@/lib/schedule";
-import { dateInTz, isMondayInTz, weekStartInTz, zonedParts } from "@/lib/time";
+import { dateInTz, isFirstOfMonthInTz, monthStartInTz, zonedParts } from "@/lib/time";
 
 export interface BriefingPerson {
   id: string;
@@ -79,7 +79,7 @@ export async function loadMorningBriefing(session: CompanySession): Promise<Morn
   const now = new Date();
   const today = dateInTz(now, tz);
   const parts = zonedParts(now, tz);
-  const weekStart = weekStartInTz(now, tz);
+  const monthStart = monthStartInTz(now, tz);
 
   const [employeesRes, todosRes, approvalsRes, reviewedRes, runRes, directivesRes] = await Promise.all([
     supabase.from("aio_employees").select("id, name, role, avatar").eq("company_id", companyId).eq("is_active", true).order("level", { ascending: false }).order("created_at"),
@@ -91,7 +91,7 @@ export async function loadMorningBriefing(session: CompanySession): Promise<Morn
       .order("created_at", { ascending: false })
       .limit(50),
     supabase.from("aio_approvals").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "PENDING"),
-    supabase.from("aio_performance_reviews").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("week_start", weekStart).eq("status", "completed"),
+    supabase.from("aio_performance_reviews").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("week_start", monthStart).eq("status", "completed"),
     supabase.from("aio_workday_runs").select("status").eq("company_id", companyId).eq("run_date", today).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("aio_ceo_directives").select("id, content, cos_reply, team_notes, created_at").eq("company_id", companyId).eq("directive_date", today).order("created_at"),
   ]);
@@ -129,7 +129,7 @@ export async function loadMorningBriefing(session: CompanySession): Promise<Morn
     todoCount: todosRes.error ? 0 : (todosRes.count ?? todos.length),
     pendingApprovals: approvalsRes.count ?? 0,
     pendingReviews,
-    reviewsOverdue: pendingReviews > 0 && !isMondayInTz(now, tz),
+    reviewsOverdue: pendingReviews > 0 && !isFirstOfMonthInTz(now, tz),
     directives: (directivesRes.data ?? []).map((d) => ({
       id: d.id,
       content: d.content,
