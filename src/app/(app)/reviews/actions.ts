@@ -11,7 +11,7 @@ import { generateReviewReport } from "@/lib/services/review-report";
 import { loadOpenCeoTodos, recordReviewCeoRequests } from "@/lib/services/ceo-todos";
 import { composeGrowthFocus } from "@/lib/agents/prompts/review";
 import { errorMessage } from "@/lib/ai/errors";
-import { dateInTz, monthStartInTz } from "@/lib/time";
+import { dateInTz, monthEnd, monthStartInTz } from "@/lib/time";
 import type { Json } from "@/lib/supabase/database.types";
 import type { Position } from "@/lib/types/domain";
 
@@ -35,12 +35,16 @@ export async function startReview(employeeId: string) {
   // 면담은 매월 1일 — 달마다 직원당 하나 (week_start 컬럼에 그 달 1일을 키로 저장)
   const monthStart = monthStartInTz(new Date(), settings.timezone);
 
+  // 이번 달 안에 이미 한 면담이 있으면(월간 전환 전 주간 면담 포함) 새로 만들지 않고 그 면담으로
   const { data: existing } = await db
     .from("aio_performance_reviews")
     .select("id")
     .eq("company_id", companyId)
     .eq("employee_id", employeeId)
-    .eq("week_start", monthStart)
+    .gte("week_start", monthStart)
+    .lte("week_start", monthEnd(monthStart))
+    .order("week_start", { ascending: false })
+    .limit(1)
     .maybeSingle();
   if (existing) redirect(`/reviews/${existing.id}`);
 

@@ -4,7 +4,7 @@ import type { CompanySession } from "@/lib/services/session";
 import { isMissingTableError } from "@/lib/services/reviews";
 import { parseTeamNotes } from "@/lib/agents/prompts/directive";
 import { resolveSchedule } from "@/lib/schedule";
-import { dateInTz, isFirstOfMonthInTz, monthStartInTz, zonedParts } from "@/lib/time";
+import { dateInTz, isFirstOfMonthInTz, monthEnd, monthStartInTz, zonedParts } from "@/lib/time";
 
 export interface BriefingPerson {
   id: string;
@@ -91,7 +91,8 @@ export async function loadMorningBriefing(session: CompanySession): Promise<Morn
       .order("created_at", { ascending: false })
       .limit(50),
     supabase.from("aio_approvals").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "PENDING"),
-    supabase.from("aio_performance_reviews").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("week_start", monthStart).eq("status", "completed"),
+    // 이번 달 안에 마친 면담 (월간 전환 전 이번 달의 주간 면담 포함) — 직원 수로 센다
+    supabase.from("aio_performance_reviews").select("employee_id").eq("company_id", companyId).gte("week_start", monthStart).lte("week_start", monthEnd(monthStart)).eq("status", "completed"),
     supabase.from("aio_workday_runs").select("status").eq("company_id", companyId).eq("run_date", today).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("aio_ceo_directives").select("id, content, cos_reply, team_notes, created_at").eq("company_id", companyId).eq("directive_date", today).order("created_at"),
   ]);
@@ -113,7 +114,7 @@ export async function loadMorningBriefing(session: CompanySession): Promise<Morn
     .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || b.requesters.length - a.requesters.length || b.createdAt.localeCompare(a.createdAt));
 
   const activeCount = employeeRows.length;
-  const pendingReviews = reviewedRes.error ? 0 : Math.max(0, activeCount - (reviewedRes.count ?? 0));
+  const pendingReviews = reviewedRes.error ? 0 : Math.max(0, activeCount - new Set((reviewedRes.data ?? []).map((r) => r.employee_id)).size);
   const runStatus = runRes.data?.status;
 
   return {

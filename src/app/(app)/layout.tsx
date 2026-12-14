@@ -6,20 +6,21 @@ import { MobileNav, SidebarNav } from "@/components/app/sidebar-nav";
 import { Badge } from "@/components/ui/badge";
 import { signOut } from "@/app/(auth)/actions";
 import { Critter } from "@/components/app/critter";
-import { isFirstOfMonthInTz, monthStartInTz } from "@/lib/time";
+import { isFirstOfMonthInTz, monthEnd, monthStartInTz } from "@/lib/time";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { supabase, company, settings, companyId, email } = await requireCompany();
   const monthStart = monthStartInTz(new Date(), settings.timezone);
-  const [{ count: pendingApprovals }, { count: activeEmployees }, { count: reviewedThisMonth, error: reviewsError }, { count: openCeoTodos }] = await Promise.all([
+  const [{ count: pendingApprovals }, { count: activeEmployees }, { data: reviewedThisMonth, error: reviewsError }, { count: openCeoTodos }] = await Promise.all([
     supabase.from("aio_approvals").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "PENDING"),
     supabase.from("aio_employees").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("is_active", true),
-    supabase.from("aio_performance_reviews").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("week_start", monthStart).eq("status", "completed"),
+    // 이번 달 안에 마친 면담 (월간 전환 전 이번 달의 주간 면담 포함) — 한 직원이 여러 번 했을 수 있어 직원 수로 센다
+    supabase.from("aio_performance_reviews").select("employee_id").eq("company_id", companyId).gte("week_start", monthStart).lte("week_start", monthEnd(monthStart)).eq("status", "completed"),
     // 테이블이 없으면(마이그레이션 전) count 가 null → 배지 없음
     supabase.from("aio_ceo_todos").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "open"),
   ]);
   // 이번 달(매월 1일 면담) 아직 면담을 마치지 않은 직원 수 — 테이블이 없으면(마이그레이션 전) 표시하지 않는다
-  const pendingReviews = reviewsError ? 0 : Math.max(0, (activeEmployees ?? 0) - (reviewedThisMonth ?? 0));
+  const pendingReviews = reviewsError ? 0 : Math.max(0, (activeEmployees ?? 0) - new Set((reviewedThisMonth ?? []).map((r) => r.employee_id)).size);
   // 1일이 지났는데 남아 있으면 "밀린 면담" — 그 달 안에는 언제든 이어서 할 수 있다
   const reviewsOverdue = pendingReviews > 0 && !isFirstOfMonthInTz(new Date(), settings.timezone);
   const flags = featureFlags();

@@ -84,8 +84,8 @@ export async function buildReviewSnapshot(
       .eq("company_id", companyId)
       .eq("employee_id", employeeId)
       .eq("status", "completed")
-      // 이번 달 면담만 빼고 가장 최근 것 (월간으로 바뀌기 전 주간 면담 기록도 이어서 본다)
-      .neq("week_start", monthStart)
+      // 지난달까지의 가장 최근 면담 (월간으로 바뀌기 전 주간 면담 기록도 이어서 본다)
+      .lt("week_start", monthStart)
       .order("week_start", { ascending: false })
       .limit(1)
       .maybeSingle(),

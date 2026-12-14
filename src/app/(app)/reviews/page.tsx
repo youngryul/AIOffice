@@ -34,6 +34,7 @@ export default async function ReviewsPage() {
   const now = new Date();
   const monthStart = monthStartInTz(now, settings.timezone);
   const isFirstDay = isFirstOfMonthInTz(now, settings.timezone);
+  const monthLast = monthEnd(monthStart);
 
   const [{ data: employees }, thisMonth, { data: history }] = await Promise.all([
     supabase
@@ -42,12 +43,19 @@ export default async function ReviewsPage() {
       .eq("company_id", companyId)
       .eq("is_active", true)
       .order("level", { ascending: false }),
-    supabase.from("aio_performance_reviews").select("id, employee_id, status, ceo_rating, applied_at").eq("company_id", companyId).eq("week_start", monthStart),
+    // 이번 달 면담 = 그 달 안에 한 면담 (월간 전환 전에 이번 달 안에 한 주간 면담도 이번 달 면담으로 친다)
+    supabase
+      .from("aio_performance_reviews")
+      .select("id, employee_id, week_start, status, ceo_rating, applied_at")
+      .eq("company_id", companyId)
+      .gte("week_start", monthStart)
+      .lte("week_start", monthLast)
+      .order("week_start", { ascending: false }),
     supabase
       .from("aio_performance_reviews")
       .select("id, employee_id, week_start, status, ceo_rating, suggested_rating, growth_goal, applied_at, employees:aio_employees(name, role, avatar)")
       .eq("company_id", companyId)
-      .neq("week_start", monthStart)
+      .lt("week_start", monthStart)
       .order("week_start", { ascending: false })
       .limit(40),
   ]);
@@ -63,14 +71,15 @@ export default async function ReviewsPage() {
     );
   }
 
-  const byEmployee = new Map((thisMonth.data ?? []).map((r) => [r.employee_id, r]));
+  // 한 직원이 이번 달에 면담을 여러 번 했으면 가장 최근 것
+  const byEmployee = new Map<string, NonNullable<typeof thisMonth.data>[number]>();
+  for (const r of thisMonth.data ?? []) if (!byEmployee.has(r.employee_id)) byEmployee.set(r.employee_id, r);
   const lastGoal = new Map<string, string>();
   for (const h of history ?? []) if (h.status === "completed" && h.growth_goal && !lastGoal.has(h.employee_id)) lastGoal.set(h.employee_id, h.growth_goal);
 
   const list = employees ?? [];
   const doneCount = list.filter((e) => ["completed", "applied"].includes(reviewProgress(byEmployee.get(e.id)))).length;
   const remaining = list.length - doneCount;
-  const monthLast = monthEnd(monthStart);
   const reviewedMonth = reviewedMonthLabel(monthStart);
   // 1일에 못 한 면담은 그 달 안(2일~말일)에 언제든 이어서 할 수 있다 — 1일이 지나면 "밀린 면담" 으로 안내
   const isLate = !isFirstDay && remaining > 0;
