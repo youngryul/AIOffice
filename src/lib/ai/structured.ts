@@ -7,7 +7,9 @@ import { env } from "@/lib/env";
 import type { AdminSupabase } from "@/lib/supabase/admin";
 import { assertWithinBudget } from "./budget";
 import { AiNotConfiguredError, BudgetExceededError, errorMessage } from "./errors";
-import { estimateCost, parsePricingOverrides } from "./pricing";
+import { estimateCost, parsePricingOverrides, supportsReasoningEffort } from "./pricing";
+
+export { supportsReasoningEffort };
 
 let client: OpenAI | null = null;
 export function openai(): OpenAI {
@@ -50,11 +52,6 @@ interface CallParams<S extends z.ZodType> {
   tools?: Tool[];
   /** 대화처럼 빠른 응답이 중요한 호출에서 추론 강도를 낮춘다 (추론 모델에만 적용) */
   reasoningEffort?: "low" | "medium" | "high";
-}
-
-/** reasoning 파라미터를 받는 모델 계열 (gpt-5*, o-series). 그 외 모델에 보내면 400 이 나므로 붙이지 않는다 */
-export function supportsReasoningEffort(model: string): boolean {
-  return /^(gpt-5|o\d)/i.test(model);
 }
 
 function collectRetrievedUrls(response: OpenAI.Responses.Response): string[] {

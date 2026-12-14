@@ -112,7 +112,7 @@ Dashboard 또는 Office 화면에서 **"오늘 업무 실행 (FAST MODE)"** 을 
 하루 업무(Morning Meeting → Research → Team Review → Analysis → Content → Executive Meeting → CEO Report)가
 몇 분 안에 진행되고, 끝나면 CEO Brief 와 결재 안건이 생깁니다.
 
-> 💡 비용: 기본 설정(직원 5명, gpt-5-mini / gpt-5) 기준 1회 사이클은 대략 수십 센트 수준입니다.
+> 💡 비용: 기본 설정(직원 5명, gpt-6.1-terra / gpt-6.2-sol) 기준 1회 사이클은 대략 수십 센트 수준입니다.
 > 실제 비용은 Dashboard 의 AI 비용 카드에서 직원/부서별로 확인할 수 있고, 직원별 일일 예산과 회사 월 예산을 넘으면 업무가 자동 중단됩니다.
 
 ---
@@ -194,9 +194,9 @@ npm run db:types
 
 | 환경변수 | 직급 | 기본값 |
 |---|---|---|
-| `AI_MODEL_JUNIOR` | Intern / Associate | `gpt-5-mini` |
-| `AI_MODEL_SENIOR` | Senior / Manager | `gpt-5-mini` |
-| `AI_MODEL_EXECUTIVE` | Director / Executive | `gpt-5` |
+| `AI_MODEL_JUNIOR` | Intern / Associate | `gpt-6.1-terra` |
+| `AI_MODEL_SENIOR` | Senior / Manager | `gpt-6.1-terra` |
+| `AI_MODEL_EXECUTIVE` | Director / Executive | `gpt-6.2-sol` |
 
 3. 비용 계산용 가격표는 `src/lib/ai/pricing.ts` 에 있습니다. 다른 모델을 쓰거나 가격이 바뀌면
    `AI_PRICING_JSON='{"모델명":{"input":1.25,"cachedInput":0.125,"output":10}}'` 로 덮어쓰세요 (USD / 1M tokens).

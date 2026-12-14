@@ -14,9 +14,9 @@ const serverSchema = z.object({
   CRON_SECRET: z.string().optional(),
 
   OPENAI_API_KEY: z.string().optional(),
-  AI_MODEL_JUNIOR: z.string().default("gpt-5-mini"),
-  AI_MODEL_SENIOR: z.string().default("gpt-5-mini"),
-  AI_MODEL_EXECUTIVE: z.string().default("gpt-5"),
+  AI_MODEL_JUNIOR: z.string().default("gpt-6.1-terra"),
+  AI_MODEL_SENIOR: z.string().default("gpt-6.1-terra"),
+  AI_MODEL_EXECUTIVE: z.string().default("gpt-6.2-sol"),
   AI_PRICING_JSON: z.string().optional(),
   AI_WEB_SEARCH_COST_PER_CALL: z.coerce.number().default(0.01),
   // Instagram 슬라이드 배경 이미지 생성

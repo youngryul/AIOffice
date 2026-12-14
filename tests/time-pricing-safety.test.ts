@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addMonths, dateInTz, isFirstOfMonthInTz, minutesOf, monthEnd, monthStartInTz, reviewPeriodOf, startOfDayInTz, timeInTz, zonedTimeToUtc } from "@/lib/time";
-import { estimateCost, resolvePrice, FALLBACK_PRICE } from "@/lib/ai/pricing";
+import { estimateCost, resolvePrice, supportsReasoningEffort, FALLBACK_PRICE } from "@/lib/ai/pricing";
 import { neutralizeTags, wrapUntrusted } from "@/lib/agents/prompts/safety";
 import { isStageDue } from "@/lib/agents/workflow/scheduler";
 import { resolveSchedule } from "@/lib/schedule";
@@ -43,6 +43,15 @@ describe("pricing", () => {
     expect(estimateCost({ model: "gpt-5-mini", inputTokens: 1_000_000, outputTokens: 1_000_000, cachedTokens: 0 })).toBeCloseTo(2.25);
     expect(estimateCost({ model: "gpt-5-mini", inputTokens: 1_000_000, outputTokens: 0, cachedTokens: 1_000_000 })).toBeCloseTo(0.025);
     expect(estimateCost({ model: "gpt-5", inputTokens: 0, outputTokens: 0, webSearchCalls: 3, webSearchCostPerCall: 0.01 })).toBeCloseTo(0.03);
+  });
+
+  it("prices the gpt-6 default models (gpt-5 replacements)", () => {
+    expect(resolvePrice("gpt-6.1-terra")).not.toEqual(FALLBACK_PRICE);
+    expect(estimateCost({ model: "gpt-6.1-terra", inputTokens: 1_000_000, outputTokens: 1_000_000, cachedTokens: 0 })).toBeCloseTo(6);
+    expect(estimateCost({ model: "gpt-6.2-sol", inputTokens: 1_000_000, outputTokens: 0, cachedTokens: 1_000_000 })).toBeCloseTo(0.1);
+    expect(supportsReasoningEffort("gpt-6.2-sol")).toBe(true);
+    expect(supportsReasoningEffort("gpt-6.1-terra")).toBe(true);
+    expect(supportsReasoningEffort("gpt-4.1")).toBe(false);
   });
 });
 
