@@ -22,6 +22,7 @@ import {
   SettingsIcon,
   UsersIcon,
   NotebookTabsIcon,
+  UploadIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +32,7 @@ const NAV = [
   { href: "/report", label: "일일 보고서", icon: FileTextIcon },
   { href: "/approvals", label: "CEO 결재", icon: CheckSquareIcon, badgeKey: "approvals" as const },
   { href: "/ceo-todos", label: "CEO 할 일", icon: ClipboardListIcon, badgeKey: "ceoTodos" as const },
+  { href: "/uploads", label: "업로드 대기함", icon: UploadIcon, badgeKey: "uploads" as const },
   { href: "/employees", label: "직원", icon: UsersIcon },
   { href: "/reviews", label: "성과 면담", icon: MessageCircleHeartIcon, badgeKey: "reviews" as const },
   { href: "/hr", label: "인사팀", icon: HeartHandshakeIcon },
@@ -52,11 +54,13 @@ export function SidebarNav({
   pendingReviews = 0,
   reviewsOverdue = false,
   openCeoTodos = 0,
+  pendingUploads = 0,
 }: {
   pendingApprovals: number;
   pendingReviews?: number;
   reviewsOverdue?: boolean;
   openCeoTodos?: number;
+  pendingUploads?: number;
 }) {
   const pathname = usePathname();
   const activeHref = NAV.map((n) => n.href)
@@ -87,6 +91,11 @@ export function SidebarNav({
             {item.badgeKey === "ceoTodos" && openCeoTodos > 0 ? (
               <span className="rounded-full bg-sky-500 px-1.5 text-[10px] font-semibold text-white" title={`직원들이 요청한 CEO 할 일 ${openCeoTodos}건`}>
                 {openCeoTodos}
+              </span>
+            ) : null}
+            {item.badgeKey === "uploads" && pendingUploads > 0 ? (
+              <span className="rounded-full bg-violet-500 px-1.5 text-[10px] font-semibold text-white" title={`아직 올리지 않은 콘텐츠 ${pendingUploads}건`}>
+                {pendingUploads}
               </span>
             ) : null}
             {item.badgeKey === "reviews" && pendingReviews > 0 ? (

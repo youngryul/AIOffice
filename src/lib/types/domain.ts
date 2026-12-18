@@ -47,6 +47,8 @@ export type OpportunityStatus = (typeof OPPORTUNITY_STATUSES)[number];
 
 export const CONTENT_STATUSES = ["IDEA", "WRITING", "DESIGN", "CEO_REVIEW", "SCHEDULED", "PUBLISHED"] as const;
 export type ContentStatus = (typeof CONTENT_STATUSES)[number];
+/** CEO 결재를 통과했지만 아직 채널에 올리지 않은 콘텐츠 — 업로드 대기함 · 메뉴 배지 기준 */
+export const UPLOAD_PENDING_STATUSES = ["WRITING", "DESIGN", "SCHEDULED"] as const satisfies readonly ContentStatus[];
 
 export const PLATFORMS = ["instagram", "threads", "blog", "reels"] as const;
 export type Platform = (typeof PLATFORMS)[number];

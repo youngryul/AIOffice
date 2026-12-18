@@ -7,17 +7,20 @@ import { Badge } from "@/components/ui/badge";
 import { signOut } from "@/app/(auth)/actions";
 import { Critter } from "@/components/app/critter";
 import { isFirstOfMonthInTz, monthEnd, monthStartInTz } from "@/lib/time";
+import { UPLOAD_PENDING_STATUSES } from "@/lib/types/domain";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { supabase, company, settings, companyId, email } = await requireCompany();
   const monthStart = monthStartInTz(new Date(), settings.timezone);
-  const [{ count: pendingApprovals }, { count: activeEmployees }, { data: reviewedThisMonth, error: reviewsError }, { count: openCeoTodos }] = await Promise.all([
+  const [{ count: pendingApprovals }, { count: activeEmployees }, { data: reviewedThisMonth, error: reviewsError }, { count: openCeoTodos }, { count: pendingUploads }] = await Promise.all([
     supabase.from("aio_approvals").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "PENDING"),
     supabase.from("aio_employees").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("is_active", true),
     // 이번 달 안에 마친 면담 (월간 전환 전 이번 달의 주간 면담 포함) — 한 직원이 여러 번 했을 수 있어 직원 수로 센다
     supabase.from("aio_performance_reviews").select("employee_id").eq("company_id", companyId).gte("week_start", monthStart).lte("week_start", monthEnd(monthStart)).eq("status", "completed"),
     // 테이블이 없으면(마이그레이션 전) count 가 null → 배지 없음
     supabase.from("aio_ceo_todos").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "open"),
+    // 결재는 통과했지만 아직 채널에 올리지 않은 콘텐츠
+    supabase.from("aio_content_ideas").select("id", { count: "exact", head: true }).eq("company_id", companyId).in("status", [...UPLOAD_PENDING_STATUSES]),
   ]);
   // 이번 달(매월 1일 면담) 아직 면담을 마치지 않은 직원 수 — 테이블이 없으면(마이그레이션 전) 표시하지 않는다
   const pendingReviews = reviewsError ? 0 : Math.max(0, (activeEmployees ?? 0) - new Set((reviewedThisMonth ?? []).map((r) => r.employee_id)).size);
@@ -37,7 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span className="text-xs text-muted-foreground">AI Office</span>
           </span>
         </Link>
-        <SidebarNav pendingApprovals={pendingApprovals ?? 0} pendingReviews={pendingReviews} reviewsOverdue={reviewsOverdue} openCeoTodos={openCeoTodos ?? 0} />
+        <SidebarNav pendingApprovals={pendingApprovals ?? 0} pendingReviews={pendingReviews} reviewsOverdue={reviewsOverdue} openCeoTodos={openCeoTodos ?? 0} pendingUploads={pendingUploads ?? 0} />
         <div className="mt-auto grid gap-2 border-t pt-4">
           <div className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
             <Badge variant={settings.work_mode === "FAST" ? "warning" : "success"}>{settings.work_mode} MODE</Badge>
